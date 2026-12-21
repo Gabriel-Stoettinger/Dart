@@ -82,6 +82,25 @@ main{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-row
 .seg button{flex:1 1 0;background:var(--key);font:700 22px var(--num);min-height:50px;border:2px solid transparent;padding:0 10px;white-space:nowrap}
 .seg button.on{background:var(--red);border-color:#ff8b80}
 #sFav button{flex:1 1 auto}
+#sndSeg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+button:disabled{opacity:.4;cursor:default}
+.box.wide{width:min(860px,100%)}
+.stcur{background:var(--key);border-radius:16px;padding:14px 16px;display:grid;gap:4px}
+#stLabel{font:700 clamp(40px,7vw,60px)/1 var(--num)}
+#stHint{color:var(--mute)}
+#stState{font-weight:600;color:var(--mute)}
+#stState.ok{color:#5fd18e}
+#stState.live{color:#ff8b80}
+#stRec{background:var(--red);flex:2 1 200px}
+#stRec.on{background:var(--ink);color:var(--red)}
+.stgrid{max-height:34vh;overflow:auto;padding:2px}
+.stgrid button{min-width:54px}
+.stgrid button.has{background:var(--green);border-color:#5fd18e}
+.stgrid button.cur{outline:3px solid var(--gold);outline-offset:1px}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--mute);min-height:44px}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--green)}
+#stMsg{margin:0;min-height:0}
+#stMsg.err{color:#ffb3ab}
 #sndSeg button.on{background:var(--green);border-color:#5fd18e}
 select{font:16px Barlow,system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:46px}
 .sl{display:grid;grid-template-columns:7em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px;color:var(--mute)}
@@ -225,7 +244,8 @@ tfoot td{font-weight:600;border-bottom:0}
 <div class="ov" id="snd" role="dialog" aria-modal="true" aria-labelledby="sndT">
  <div class="box">
   <h2 id="sndT">Ton</h2>
-  <div class="seg" id="sndSeg"><button data-k="click">Klick pro Dart</button><button data-k="fx">Signale</button><button data-k="voice">Sprachansage</button></div>
+  <div class="seg" id="sndSeg"><button data-k="click">Klick pro Dart</button><button data-k="fx">Signale</button><button data-k="voice">Sprachansage</button><button data-k="own">Eigene Aufnahmen</button></div>
+  <button class="sec" id="openStudio" style="font:700 22px var(--num);min-height:56px">Aufnahme-Studio: Ansagen selbst einsprechen</button>
   <div id="voiceBox">
    <label class="lab" for="vSel" style="margin:0">Stimme</label>
    <select id="vSel"></select>
@@ -235,6 +255,23 @@ tfoot td{font-weight:600;border-bottom:0}
   </div>
   <p class="note">Signale gibt es bei Bust, 180, Leg- und Matchgewinn. Die Sprachansage nennt die Punkte jeder Aufnahme und im Finish-Bereich den Rest. Kein Ton? Lautstärke am iPad prüfen und beim iPhone den Stummschalter.</p>
   <div class="row"><button class="sec" id="sndTest">Testen</button><button class="sec" id="sndOff">Alles aus</button><button class="pri" id="sndClose">Fertig</button></div>
+ </div>
+</div>
+
+<div class="ov" id="studio" role="dialog" aria-modal="true" aria-labelledby="studioT">
+ <div class="box wide">
+  <h2 id="studioT">Aufnahme-Studio</h2>
+  <p class="note" id="stProg"></p>
+  <div class="seg" id="stTabs"><button data-t="p">Sätze</button><button data-t="name">Namen</button><button data-t="n">Zahlen</button></div>
+  <div class="stcur"><b id="stLabel"></b><span id="stHint"></span><span id="stState"></span></div>
+  <div class="row"><button id="stRec">● Aufnehmen</button><button class="sec" id="stPlay">▶ Anhören</button><button class="sec" id="stDel">Löschen</button><button class="sec" id="stNext">Weiter →</button></div>
+  <label class="chk"><input type="checkbox" id="stAuto" checked> Nach der Aufnahme automatisch zum nächsten fehlenden Eintrag</label>
+  <p class="note" id="stMsg"></p>
+  <div class="known stgrid" id="stList"></div>
+  <div class="row" id="stNameAdd"><input id="stNewName" placeholder="Weiteren Namen hinzufügen" aria-label="Weiteren Namen hinzufügen" autocomplete="off" style="flex:2 1 200px"><button class="sec" id="stAddBtn">Hinzufügen</button></div>
+  <p class="note">Tipp: „Aufnehmen“ tippen, kurz warten, deutlich sprechen, „Stopp“ tippen. Stille am Anfang und Ende wird automatisch abgeschnitten. Nach 6 Sekunden stoppt die Aufnahme von selbst.</p>
+  <div class="row"><button class="sec" id="stExport">Sicherung speichern</button><button class="sec" id="stImport">Sicherung laden</button><button class="pri" id="stDone">Fertig</button></div>
+  <input type="file" id="stFile" accept=".json,application/json" hidden>
  </div>
 </div>
 
@@ -329,7 +366,7 @@ function checkout(score, darts, dout, fav) {
 /* ---------- Zustand ---------- */
 let S, mod = 0;
 const DEF_SET = { start: 501, din: false, dout: true, count: 2, legs: 3, fav: 0, places: false, names: ['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'] };
-const SND_DEF = { click: true, fx: true, voice: true, vname: '', rate: 1.05, pitch: 1 };
+const SND_DEF = { click: true, fx: true, voice: true, own: true, vname: '', rate: 1.05, pitch: 1, extraNames: [] };
 const defaults = () => ({ settings: { ...DEF_SET, names: DEF_SET.names.slice() }, game: null, undo: [], hist: {}, sound: { ...SND_DEF } });
 const newStats = () => ({ darts: 0, pts: 0, high: 0, t180: 0, t140: 0, t100: 0, out: 0, legs: 0, f9d: 0, f9p: 0, pl: [0, 0, 0, 0] });
 const placesOn = () => S.settings.places && S.game && S.game.players.length >= 3;
@@ -505,7 +542,7 @@ function readout(recent, i = selBar) {
 let actx;
 function ac() {
   if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; actx = new C(); }
-  if (actx.state === 'suspended') actx.resume();
+  if (actx.state === 'suspended') { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); }
   return actx;
 }
 function tone(f, t, d, type = 'sine', g = .18) {
@@ -523,45 +560,282 @@ const FX = {
   match: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * .11, i === 6 ? .8 : .14, 'triangle', .22))
 };
 function fx(n) { try { if (S.sound[n === 'click' ? 'click' : 'fx']) FX[n](); } catch (e) {} }
-let sayT;
-function say(txt, delay = 0) {
-  try {
-    if (!S.sound.voice || !window.speechSynthesis) return;
-    clearTimeout(sayT);
-    speechSynthesis.cancel();
-    const go = () => { try {
+/* ---------- Ansage: eigene Aufnahmen + Computerstimme ---------- */
+const PHRASES = [
+  ['noscore', 'Kein Score', 'wenn eine Aufnahme 0 Punkte bringt'],
+  ['bust', 'Überworfen', 'bei Bust'],
+  ['gameshot', 'Game Shot!', 'Anfang der Leg-Ansage'],
+  ['legfor', 'Leg für', 'zusammengesetzt: „Game Shot! · Leg für · Anna“'],
+  ['andmatch', 'und das Match!', 'zusammengesetzt: „Game Shot! · und das Match! · Anna“'],
+  ['require', 'du brauchst', 'zusammengesetzt: „Ben · du brauchst · 81“'],
+  ['next2', 'Weiter um Platz 2', 'wenn Plätze ausgespielt werden'],
+  ['place', 'Platz', 'zusammengesetzt: „Ben · Platz · 2“'],
+  ['legwins', 'Das Leg gewinnt', 'zusammengesetzt: „… · Das Leg gewinnt · Anna“'],
+  ['matchwins', 'Das Match gewinnt', 'zusammengesetzt: „… · Das Match gewinnt · Anna“']
+];
+const IMPOSSIBLE = [163, 166, 169, 172, 173, 175, 176, 178, 179];
+const NUMS = [];
+for (let n = 1; n <= 180; n++) if (!IMPOSSIBLE.includes(n)) NUMS.push(n);
+const W1 = ['', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf', 'dreizehn', 'vierzehn', 'fünfzehn', 'sechzehn', 'siebzehn', 'achtzehn', 'neunzehn'];
+const W10 = ['', '', 'zwanzig', 'dreißig', 'vierzig', 'fünfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig'];
+const below100 = n => n < 20 ? W1[n] : (n % 10 ? (n % 10 === 1 ? 'ein' : W1[n % 10]) + 'und' : '') + W10[Math.floor(n / 10)];
+const deWord = n => n < 100 ? below100(n) : 'hundert' + below100(n - 100);
+
+const NUM = n => ({ k: 'n:' + n, t: String(n) });
+const PH = k => ({ k: 'p:' + k, t: PHRASES.find(p => p[0] === k)[1] });
+const NM = n => ({ k: 'name:' + n, t: n + ',' });
+
+const clips = new Map(); // Schlüssel -> { rec, buf, off, dur }
+let seqTok = 0, curSrc = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function ttsSpeak(txt) {
+  return new Promise(res => {
+    try {
+      if (!window.speechSynthesis || !txt) return res();
       const u = new SpeechSynthesisUtterance(txt);
       u.lang = 'de-DE'; u.rate = S.sound.rate; u.pitch = S.sound.pitch;
       const vs = speechSynthesis.getVoices();
       const v = vs.find(v => v.name === S.sound.vname) || vs.find(v => /^de/i.test(v.lang));
       if (v) u.voice = v;
+      let done = false;
+      const fin = () => { if (!done) { done = true; res(); } };
+      u.onend = fin; u.onerror = fin;
+      setTimeout(fin, 1500 + txt.length * 110);
       speechSynthesis.speak(u);
-    } catch (e) {} };
-    if (delay) sayT = setTimeout(go, delay); else go();
-  } catch (e) {}
+    } catch (e) { res(); }
+  });
+}
+function playClip(c) {
+  return new Promise(res => {
+    try {
+      const a = ac(); if (!a || !c || !c.buf) return res();
+      const s = a.createBufferSource();
+      s.buffer = c.buf; s.connect(a.destination);
+      curSrc = s; s.onended = () => res();
+      s.start(0, c.off, c.dur);
+      setTimeout(res, c.dur * 1000 + 300);
+    } catch (e) { res(); }
+  });
+}
+function stopSpeech() {
+  seqTok++;
+  try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+  try { curSrc && curSrc.stop(); } catch (e) {}
+  curSrc = null;
+}
+// Spielt Teile der Reihe nach: eigene Aufnahme, sonst Computerstimme.
+async function speak(segs, delay = 0) {
+  if (!S.sound.voice) return;
+  stopSpeech();
+  const tok = seqTok;
+  if (delay) await sleep(delay);
+  const parts = [];
+  for (const g of segs) {
+    const c = S.sound.own && clips.get(g.k);
+    if (c && c.buf) parts.push({ c });
+    else if (parts.length && 't' in parts[parts.length - 1]) parts[parts.length - 1].t += ' ' + g.t;
+    else parts.push({ t: g.t });
+  }
+  for (const p of parts) {
+    if (tok !== seqTok) return;
+    if (p.c) { await playClip(p.c); await sleep(40); } else await ttsSpeak(p.t);
+  }
 }
 function announce(e) {
-  const g = S.game, st = S.settings, name = g.players[e.p].name, fxOn = S.sound.fx;
+  const g = S.game, st = S.settings, name = g.players[e.p].name, fxOn = S.sound.fx, d = fxOn ? 500 : 0;
   if (!e.bust && e.rest === 0) {
     const pl = g.players[e.p].place, wn = g.players[g.win.who].name;
     if (pl === 1 && g.over) {
-      if (g.over.match) { fx('match'); say('Game Shot und das Match! ' + name, fxOn ? 900 : 0); }
-      else { fx('leg'); say('Game Shot! Leg für ' + name, fxOn ? 500 : 0); }
+      if (g.over.match) { fx('match'); speak([PH('gameshot'), PH('andmatch'), NM(name)], fxOn ? 900 : 0); }
+      else { fx('leg'); speak([PH('gameshot'), PH('legfor'), NM(name)], d); }
     } else if (pl === 1) {
       fx('leg'); toast('Platz 1 · ' + name, true);
-      say('Game Shot! Leg für ' + name + '. Weiter um Platz 2.', fxOn ? 500 : 0);
+      speak([PH('gameshot'), PH('legfor'), NM(name), PH('next2')], d);
     } else {
       fx('leg'); if (!g.over) toast('Platz ' + pl + ' · ' + name, true);
-      say(name + ', Platz ' + pl + '.' + (g.over ? (g.over.match ? ' Das Match gewinnt ' : ' Das Leg gewinnt ') + wn + '.' : ''), fxOn ? 500 : 0);
+      speak([NM(name), PH('place'), NUM(pl)].concat(g.over ? [PH(g.over.match ? 'matchwins' : 'legwins'), NM(wn)] : []), d);
     }
     return;
   }
-  if (e.bust) { fx('bust'); say('Überworfen', fxOn ? 450 : 0); return; }
+  if (e.bust) { fx('bust'); speak([PH('bust')], fxOn ? 450 : 0); return; }
   if (e.pts === 180) fx('t180');
-  let t = e.pts === 0 ? 'Kein Score.' : e.pts + '!';
+  const segs = [e.pts === 0 ? PH('noscore') : { k: 'n:' + e.pts, t: e.pts + '!' }];
   const nx = g.players[g.cur];
-  if ((!st.din || nx.open) && nx.score <= (st.dout ? 170 : 180) && checkout(nx.score, 3, st.dout, st.fav)) t += ' ' + nx.name + ', du brauchst ' + nx.score + '.';
-  say(t, e.pts === 180 && fxOn ? 550 : 0);
+  if ((!st.din || nx.open) && nx.score <= (st.dout ? 170 : 180) && checkout(nx.score, 3, st.dout, st.fav)) segs.push(NM(nx.name), PH('require'), NUM(nx.score));
+  speak(segs, e.pts === 180 && fxOn ? 550 : 0);
+}
+
+/* ---------- Speicher für Aufnahmen (IndexedDB) ---------- */
+const DB = (() => {
+  let p;
+  const open = () => p || (p = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('dartzaehler', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('clips');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  }));
+  const tx = (mode, fn) => open().then(db => new Promise((res, rej) => {
+    const t = db.transaction('clips', mode);
+    fn(t.objectStore('clips'));
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  }));
+  return {
+    put: (k, v) => tx('readwrite', s => s.put(v, k)),
+    del: k => tx('readwrite', s => s.delete(k)),
+    all: () => open().then(db => new Promise((res, rej) => {
+      const out = [], r = db.transaction('clips').objectStore('clips').openCursor();
+      r.onsuccess = () => { const c = r.result; if (c) { out.push([c.key, c.value]); c.continue(); } else res(out); };
+      r.onerror = () => rej(r.error);
+    }))
+  };
+})();
+function trimInfo(buf) {
+  const d = buf.getChannelData(0), n = d.length, sr = buf.sampleRate;
+  let pk = 0;
+  for (let i = 0; i < n; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; }
+  const th = Math.max(.015, pk * .1);
+  let a = 0, b = n - 1;
+  while (a < n && Math.abs(d[a]) < th) a++;
+  while (b > a && Math.abs(d[b]) < th) b--;
+  if (a >= b) return { off: 0, dur: buf.duration };
+  const off = Math.max(0, a / sr - .04), end = Math.min(buf.duration, b / sr + .12);
+  return { off, dur: end - off };
+}
+async function decodeClip(k, rec) {
+  const a = ac(); if (!a) return;
+  try {
+    const buf = await new Promise((res, rej) => {
+      const p = a.decodeAudioData(rec.ab.slice(0), res, rej);
+      if (p && p.then) p.then(res, rej);
+    });
+    clips.set(k, { rec, buf, ...trimInfo(buf) });
+  } catch (e) { clips.delete(k); }
+}
+function loadClips() {
+  DB.all().then(list => Promise.all(list.map(([k, v]) => decodeClip(k, v)))).then(() => { if ($('studio').classList.contains('show')) drawStudio(); }).catch(() => {});
+}
+
+/* ---------- Aufnahme-Studio ---------- */
+let stTab = 'p', stKey = null, mic = null, mrec = null, recTimer = null;
+const isRec = () => !!(mrec && mrec.state === 'recording');
+function studioNames() {
+  const set = new Set(profNames());
+  if (S.game) S.game.players.forEach(p => { if (!isDefaultName(p.name)) set.add(p.name); });
+  (S.sound.extraNames || []).forEach(n => set.add(n));
+  return [...set];
+}
+function studioItems(tab) {
+  if (tab === 'p') return PHRASES.map(([k, l, h]) => ({ key: 'p:' + k, label: l, hint: h }));
+  if (tab === 'name') return studioNames().map(n => ({ key: 'name:' + n, label: n, hint: 'nur den Namen sprechen' }));
+  return NUMS.map(n => ({ key: 'n:' + n, label: String(n), hint: 'sprich: „' + deWord(n) + (n === 180 ? '!“, gern mit Gefühl' : '“') }));
+}
+function stMsg(t, bad) { $('stMsg').textContent = t || ''; $('stMsg').classList.toggle('err', !!bad); }
+function openStudio() { stMsg(''); drawStudio(); $('studio').classList.add('show'); }
+function closeStudio() {
+  if (isRec()) mrec.stop();
+  if (mic) { mic.getTracks().forEach(t => t.stop()); mic = null; }
+  $('studio').classList.remove('show');
+}
+function drawStudio() {
+  const items = studioItems(stTab);
+  if (!items.some(i => i.key === stKey)) stKey = items[0] ? items[0].key : null;
+  document.querySelectorAll('#stTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === stTab));
+  const it = items.find(i => i.key === stKey), has = !!(it && clips.has(it.key)), rec = isRec();
+  $('stLabel').textContent = it ? it.label : '–';
+  $('stHint').textContent = it ? it.hint : 'Noch keine Namen. Unten einen Namen hinzufügen oder ein Spiel mit eigenen Namen starten.';
+  $('stState').textContent = rec ? '● Aufnahme läuft … zum Beenden „Stopp“ tippen' : has ? '✓ aufgenommen' : 'noch nicht aufgenommen';
+  $('stState').className = rec ? 'live' : has ? 'ok' : '';
+  $('stRec').textContent = rec ? '■ Stopp' : has ? '● Neu aufnehmen' : '● Aufnehmen';
+  $('stRec').classList.toggle('on', rec);
+  $('stRec').disabled = !it;
+  $('stPlay').disabled = !has || rec; $('stDel').disabled = !has || rec; $('stNext').disabled = !it || rec;
+  $('stList').innerHTML = items.map(i => `<button data-k="${esc(i.key)}" class="${clips.has(i.key) ? 'has' : ''}${i.key === stKey ? ' cur' : ''}">${esc(i.label)}</button>`).join('');
+  $('stNameAdd').style.display = stTab === 'name' ? '' : 'none';
+  const cnt = t => studioItems(t).filter(i => clips.has(i.key)).length + ' / ' + studioItems(t).length;
+  $('stProg').textContent = `Aufgenommen: Sätze ${cnt('p')} · Namen ${cnt('name')} · Zahlen ${cnt('n')}. Was fehlt, spricht die Computerstimme.`;
+}
+async function toggleRec() {
+  if (isRec()) { mrec.stop(); return; }
+  if (!stKey) return;
+  stMsg('');
+  try {
+    if (!mic) mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) {
+    stMsg('Kein Zugriff aufs Mikrofon. ' + (/github\.io$|localhost/.test(location.hostname)
+      ? 'Bitte das Mikrofon erlauben (iPad: Einstellungen → Safari → Mikrofon).'
+      : 'Aufnehmen geht nur in der Version auf GitHub Pages, am iPad über das Home-Bildschirm-Symbol.'), true);
+    return;
+  }
+  const key = stKey, chunks = [];
+  const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+  try { mrec = new MediaRecorder(mic, type ? { mimeType: type } : undefined); }
+  catch (e) { stMsg('Aufnehmen wird von diesem Browser nicht unterstützt.', true); return; }
+  const r = mrec;
+  r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  r.onstop = async () => {
+    clearTimeout(recTimer);
+    mrec = null;
+    const blob = new Blob(chunks, { type: r.mimeType || type || 'audio/mp4' });
+    const rec = { ab: await blob.arrayBuffer(), type: blob.type, t: Date.now() };
+    await decodeClip(key, rec);
+    if (!clips.has(key)) { stMsg('Die Aufnahme war leer oder unlesbar. Bitte nochmal versuchen.', true); drawStudio(); return; }
+    try { await DB.put(key, rec); } catch (e) { stMsg('Speichern fehlgeschlagen. Ist der Speicher des iPads voll?', true); }
+    if ($('stAuto').checked) {
+      const items = studioItems(stTab), i = items.findIndex(x => x.key === key);
+      const nx = items.slice(i + 1).find(x => !clips.has(x.key));
+      if (nx) stKey = nx.key;
+    }
+    drawStudio();
+  };
+  stopSpeech();
+  r.start();
+  recTimer = setTimeout(() => { if (r.state === 'recording') r.stop(); }, 6000);
+  drawStudio();
+}
+const b64 = ab => { let s = ''; const b = new Uint8Array(ab); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+async function exportBackup() {
+  stMsg('Sicherung wird erstellt …');
+  const list = await DB.all().catch(() => []);
+  const data = { app: 'dart-zaehler', v: 1, hist: S.hist, extraNames: S.sound.extraNames || [], clips: list.map(([k, r]) => [k, r.type, b64(r.ab)]) };
+  const file = new File([JSON.stringify(data)], 'dart-sicherung.json', { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Dart-Zähler Sicherung' });
+      stMsg('Sicherung erstellt: ' + list.length + ' Aufnahmen und ' + Object.keys(S.hist).length + ' Spielerprofile.');
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') { stMsg(''); return; } }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+  stMsg('Sicherung erstellt: ' + list.length + ' Aufnahmen und ' + Object.keys(S.hist).length + ' Spielerprofile.');
+}
+async function importBackup(f) {
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.app !== 'dart-zaehler') throw new Error('falsch');
+    stMsg('Sicherung wird geladen …');
+    for (const [k, type, s] of d.clips || []) {
+      const rec = { ab: unb64(s), type, t: Date.now() };
+      await DB.put(k, rec).catch(() => {});
+      await decodeClip(k, rec);
+    }
+    for (const [n, list] of Object.entries(d.hist || {})) {
+      const mine = S.hist[n] || (S.hist[n] = []);
+      for (const e of list) if (!mine.some(x => x.id === e.id)) mine.push(e);
+      mine.sort((a, b) => a.date - b.date);
+    }
+    S.sound.extraNames = [...new Set([...(S.sound.extraNames || []), ...(d.extraNames || [])])];
+    save();
+    stMsg('Sicherung geladen: ' + (d.clips || []).length + ' Aufnahmen und ' + Object.keys(d.hist || {}).length + ' Spielerprofile.');
+    drawStudio();
+  } catch (e) { stMsg('Diese Datei ist keine gültige Dart-Zähler-Sicherung.', true); }
 }
 function fillVoices() {
   const sel = $('vSel'); if (!window.speechSynthesis) { $('voiceBox').hidden = true; return; }
@@ -726,8 +1000,21 @@ $('hNew').onclick = openSetup;
 $('hSnd').onclick = () => { fillVoices(); drawSnd(); $('snd').classList.add('show'); };
 $('sndSeg').onclick = e => { const b = e.target.closest('button'); if (b) { S.sound[b.dataset.k] = !S.sound[b.dataset.k]; drawSnd(); save(); if (S.sound[b.dataset.k]) fx(b.dataset.k === 'click' ? 'click' : 'leg'); } };
 $('sndOff').onclick = () => { S.sound = { click: false, fx: false, voice: false }; drawSnd(); save(); };
-$('sndTest').onclick = () => { fx('click'); fx('t180'); say('180! Anna, du brauchst 141.', S.sound.fx ? 500 : 0); };
-const sample = () => say('Einhundertvierzig! Ben, du brauchst 81.');
+$('sndTest').onclick = () => { fx('click'); fx('t180'); speak([{ k: 'n:180', t: '180!' }, NM('Anna'), PH('require'), NUM(141)], S.sound.fx ? 500 : 0); };
+const sample = () => speak([{ k: '', t: '140!' }, { k: '', t: 'Ben,' }, { k: '', t: 'du brauchst 81.' }]);
+$('openStudio').onclick = () => { $('snd').classList.remove('show'); openStudio(); };
+$('stTabs').onclick = e => { const b = e.target.closest('button'); if (b && !isRec()) { stTab = b.dataset.t; stKey = null; stMsg(''); drawStudio(); } };
+$('stList').onclick = e => { const b = e.target.closest('button'); if (b && !isRec()) { stKey = b.dataset.k; drawStudio(); } };
+$('stRec').onclick = () => { ac(); toggleRec(); };
+$('stPlay').onclick = () => { stopSpeech(); playClip(clips.get(stKey)); };
+$('stDel').onclick = () => { clips.delete(stKey); DB.del(stKey).catch(() => {}); drawStudio(); };
+$('stNext').onclick = () => { const items = studioItems(stTab), i = items.findIndex(x => x.key === stKey); if (items[i + 1]) { stKey = items[i + 1].key; drawStudio(); } };
+$('stAddBtn').onclick = () => { const n = $('stNewName').value.trim().slice(0, 24); if (!n) return; S.sound.extraNames = [...new Set([...(S.sound.extraNames || []), n])]; $('stNewName').value = ''; stKey = 'name:' + n; save(); drawStudio(); };
+$('stNewName').addEventListener('keydown', e => { if (e.key === 'Enter') $('stAddBtn').click(); });
+$('stExport').onclick = exportBackup;
+$('stImport').onclick = () => $('stFile').click();
+$('stFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); };
+$('stDone').onclick = closeStudio;
 $('vSel').onchange = e => { S.sound.vname = e.target.value; save(); sample(); };
 $('vRate').oninput = e => { S.sound.rate = +e.target.value; drawSnd(); };
 $('vPitch').oninput = e => { S.sound.pitch = +e.target.value; drawSnd(); };
@@ -759,7 +1046,7 @@ $('sGo').onclick = () => {
 };
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  $('stats').classList.remove('show'); $('prof').classList.remove('show'); $('snd').classList.remove('show');
+  $('stats').classList.remove('show'); $('prof').classList.remove('show'); $('snd').classList.remove('show'); if ($('studio').classList.contains('show')) closeStudio();
   if (S.game) $('setup').classList.remove('show');
 });
 
@@ -768,6 +1055,7 @@ function start(d) {
   S = fix((d && d.settings) ? d : (load() || defaults()));
   render();
   if (!S.game) openSetup();
+  loadClips();
 }
 const hot = window.claude && window.claude.hot;
 if (hot) hot.snapshot(() => S);
@@ -778,7 +1066,7 @@ try {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 } catch (e) {}
 
-window.__dart = { checkout, TABLE, val, get S() { return S; } };
+window.__dart = { checkout, TABLE, val, clips, deWord, get S() { return S; } };
 }
 </script>
 </body>
