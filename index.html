@@ -83,6 +83,11 @@ main{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-row
 .seg button.on{background:var(--red);border-color:#ff8b80}
 #sFav button{flex:1 1 auto}
 #sndSeg button.on{background:var(--green);border-color:#5fd18e}
+select{font:16px Barlow,system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:46px}
+.sl{display:grid;grid-template-columns:7em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px;color:var(--mute)}
+.sl output{color:var(--ink);text-align:end;font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:var(--green);min-height:44px;padding:0;border:0;background:none}
+#voiceBox{display:grid;gap:10px}#voiceBox[hidden]{display:none}
 #sRules button.on{background:var(--green);border-color:#5fd18e}
 #sNames{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 .known{display:flex;flex-wrap:wrap;gap:6px}
@@ -221,6 +226,13 @@ tfoot td{font-weight:600;border-bottom:0}
  <div class="box">
   <h2 id="sndT">Ton</h2>
   <div class="seg" id="sndSeg"><button data-k="click">Klick pro Dart</button><button data-k="fx">Signale</button><button data-k="voice">Sprachansage</button></div>
+  <div id="voiceBox">
+   <label class="lab" for="vSel" style="margin:0">Stimme</label>
+   <select id="vSel"></select>
+   <label class="sl">Tempo <input type="range" id="vRate" min="0.7" max="1.5" step="0.05"><output id="vRateO"></output></label>
+   <label class="sl">Tonhöhe <input type="range" id="vPitch" min="0.5" max="1.6" step="0.05"><output id="vPitchO"></output></label>
+   <p class="note" id="vHint"></p>
+  </div>
   <p class="note">Signale gibt es bei Bust, 180, Leg- und Matchgewinn. Die Sprachansage nennt die Punkte jeder Aufnahme und im Finish-Bereich den Rest. Kein Ton? Lautstärke am iPad prüfen und beim iPhone den Stummschalter.</p>
   <div class="row"><button class="sec" id="sndTest">Testen</button><button class="sec" id="sndOff">Alles aus</button><button class="pri" id="sndClose">Fertig</button></div>
  </div>
@@ -317,7 +329,7 @@ function checkout(score, darts, dout, fav) {
 /* ---------- Zustand ---------- */
 let S, mod = 0;
 const DEF_SET = { start: 501, din: false, dout: true, count: 2, legs: 3, fav: 0, places: false, names: ['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'] };
-const SND_DEF = { click: true, fx: true, voice: true };
+const SND_DEF = { click: true, fx: true, voice: true, vname: '', rate: 1.05, pitch: 1 };
 const defaults = () => ({ settings: { ...DEF_SET, names: DEF_SET.names.slice() }, game: null, undo: [], hist: {}, sound: { ...SND_DEF } });
 const newStats = () => ({ darts: 0, pts: 0, high: 0, t180: 0, t140: 0, t100: 0, out: 0, legs: 0, f9d: 0, f9p: 0, pl: [0, 0, 0, 0] });
 const placesOn = () => S.settings.places && S.game && S.game.players.length >= 3;
@@ -517,13 +529,14 @@ function say(txt, delay = 0) {
     if (!S.sound.voice || !window.speechSynthesis) return;
     clearTimeout(sayT);
     speechSynthesis.cancel();
-    const go = () => {
+    const go = () => { try {
       const u = new SpeechSynthesisUtterance(txt);
-      u.lang = 'de-DE'; u.rate = 1.05;
-      const v = speechSynthesis.getVoices().find(v => /^de/i.test(v.lang));
+      u.lang = 'de-DE'; u.rate = S.sound.rate; u.pitch = S.sound.pitch;
+      const vs = speechSynthesis.getVoices();
+      const v = vs.find(v => v.name === S.sound.vname) || vs.find(v => /^de/i.test(v.lang));
       if (v) u.voice = v;
       speechSynthesis.speak(u);
-    };
+    } catch (e) {} };
     if (delay) sayT = setTimeout(go, delay); else go();
   } catch (e) {}
 }
@@ -550,7 +563,22 @@ function announce(e) {
   if ((!st.din || nx.open) && nx.score <= (st.dout ? 170 : 180) && checkout(nx.score, 3, st.dout, st.fav)) t += ' ' + nx.name + ', du brauchst ' + nx.score + '.';
   say(t, e.pts === 180 && fxOn ? 550 : 0);
 }
+function fillVoices() {
+  const sel = $('vSel'); if (!window.speechSynthesis) { $('voiceBox').hidden = true; return; }
+  const all = speechSynthesis.getVoices();
+  const de = all.filter(v => /^de/i.test(v.lang));
+  const list = (de.length ? de : all).slice().sort((a, b) => a.name.localeCompare(b.name));
+  const reg = { 'de-DE': 'Deutschland', 'de-AT': 'Österreich', 'de-CH': 'Schweiz' };
+  sel.innerHTML = '<option value="">Standard</option>' + list.map(v => `<option value="${esc(v.name)}">${esc(v.name)}${reg[v.lang.replace('_', '-')] ? ' · ' + reg[v.lang.replace('_', '-')] : ' · ' + esc(v.lang)}</option>`).join('');
+  sel.value = list.some(v => v.name === S.sound.vname) ? S.sound.vname : '';
+  $('vHint').textContent = (de.length ? de.length + ' deutsche Stimmen gefunden. ' : 'Keine deutsche Stimme gefunden. ')
+    + 'Mehr und schönere Stimmen: am iPad Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch, dort eine Stimme laden (z. B. „Erweitert“ oder „Premium“) und die App neu starten.';
+}
+if (window.speechSynthesis) speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => { if (S) fillVoices(); });
 function drawSnd() {
+  $('vRate').value = S.sound.rate; $('vRateO').textContent = (+S.sound.rate).toFixed(2);
+  $('vPitch').value = S.sound.pitch; $('vPitchO').textContent = (+S.sound.pitch).toFixed(2);
+  $('voiceBox').style.opacity = S.sound.voice ? '' : '.45';
   document.querySelectorAll('#sndSeg button').forEach(b => b.classList.toggle('on', !!S.sound[b.dataset.k]));
   $('hSnd').textContent = S.sound.click || S.sound.fx || S.sound.voice ? 'Ton an' : 'Ton aus';
 }
@@ -695,10 +723,15 @@ $('hProf').onclick = () => { delArm = false; selBar = -1; showProfiles(); };
 $('pClose').onclick = () => { delArm = false; $('prof').classList.remove('show'); };
 $('pList').onclick = e => { const b = e.target.closest('button'); if (b) { selProf = b.dataset.n; delArm = false; selBar = -1; showProfiles(); } };
 $('hNew').onclick = openSetup;
-$('hSnd').onclick = () => { drawSnd(); $('snd').classList.add('show'); };
+$('hSnd').onclick = () => { fillVoices(); drawSnd(); $('snd').classList.add('show'); };
 $('sndSeg').onclick = e => { const b = e.target.closest('button'); if (b) { S.sound[b.dataset.k] = !S.sound[b.dataset.k]; drawSnd(); save(); if (S.sound[b.dataset.k]) fx(b.dataset.k === 'click' ? 'click' : 'leg'); } };
 $('sndOff').onclick = () => { S.sound = { click: false, fx: false, voice: false }; drawSnd(); save(); };
-$('sndTest').onclick = () => { fx('click'); fx('t180'); say('180!', 500); };
+$('sndTest').onclick = () => { fx('click'); fx('t180'); say('180! Anna, du brauchst 141.', S.sound.fx ? 500 : 0); };
+const sample = () => say('Einhundertvierzig! Ben, du brauchst 81.');
+$('vSel').onchange = e => { S.sound.vname = e.target.value; save(); sample(); };
+$('vRate').oninput = e => { S.sound.rate = +e.target.value; drawSnd(); };
+$('vPitch').oninput = e => { S.sound.pitch = +e.target.value; drawSnd(); };
+$('vRate').onchange = $('vPitch').onchange = () => { save(); sample(); };
 $('sndClose').onclick = () => $('snd').classList.remove('show');
 const segPick = (id, k) => $(id).onclick = e => { const b = e.target.closest('button'); if (b) { draft[k] = +b.dataset.v; drawSetup(); } };
 segPick('sStart', 'start'); segPick('sCount', 'count'); segPick('sLegs', 'legs'); segPick('sFav', 'fav');
