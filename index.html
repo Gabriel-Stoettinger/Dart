@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dart-Zähler">
+<meta name="theme-color" content="#0f1412">
+<title>Dart-Zähler</title>
+<meta name="claude:search" content="Ein Dart-Zähler für 301, 501 und 701 mit 1 bis 4 Spielern. Jeder Dart wird über ein Tastenfeld mit Double und Triple eingegeben, Restpunkte werden gerechnet, Busts erkannt und Checkout-Wege aus einer Profi-Tabelle vorgeschlagen. Matches laufen über eine wählbare Zahl Legs, jedes Leg zeigt alle Aufnahmen, und Spielerprofile speichern Averages mit Verlauf als Balkendiagramm. Look eines Dartboards in Schwarz, Rot und Grün, ähnlich einer Darts-Counter-App fürs Tablet.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fonts/barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlowc-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlowc-700.woff2) format("woff2")}
+:root{color-scheme:dark;--bg:#0f1412;--panel:#1a211e;--key:#232c28;--line:#2e3833;--ink:#f3ecd8;--mute:#a7ae9f;--red:#d9342b;--green:#1d8f4c;--gold:#f4c64f;--num:"Barlow Condensed","Arial Narrow","Helvetica Neue",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,-apple-system,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;border:0;border-radius:12px;min-height:44px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .06s,background .12s}
+button:active{transform:scale(.96)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3{font-family:var(--num);font-weight:700;line-height:1.05;margin:0}
+#app{max-width:1400px;margin:0 auto;padding:12px 16px 20px;display:grid;gap:14px;min-height:100dvh;grid-template-rows:auto 1fr}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header svg{width:40px;height:40px;flex:none}
+header h1{font-size:32px}
+#info{color:var(--mute);font-size:15px;flex:1 1 200px}
+.hb{background:var(--panel);border:1px solid var(--line);padding:0 14px;font-weight:600}
+main{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.left{display:grid;gap:12px;align-content:start}
+.players{display:grid;gap:10px;grid-template-columns:repeat(var(--c,2),minmax(0,1fr))}
+.card{background:var(--panel);border-radius:18px;padding:12px 16px 14px;border:2px solid var(--line);display:grid;gap:4px;grid-template-rows:auto auto 1fr auto}
+.card.on{background:var(--red);border-color:#ff8b80}
+.nm{display:flex;justify-content:space-between;gap:8px;font:600 21px/1.2 var(--num)}
+.nm span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg{color:var(--gold);flex:none}
+.card.on .lg{color:#fff3c4}
+.sc{font:700 clamp(58px,9vw,110px)/.95 var(--num);letter-spacing:-.01em}
+.meta{color:var(--mute);font-size:14px}
+.card.on .meta{color:#ffe2dc}
+.co{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:32px}
+.chip{background:var(--bg);color:var(--gold);border-radius:8px;padding:1px 10px;font:700 21px/1.3 var(--num)}
+.card:not(.on) .chip{font-size:17px;background:var(--key)}
+.hint{font-size:14px;color:var(--mute)}
+.card.on .hint{color:#ffe2dc}
+.turn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.1fr);gap:8px}
+.slot{background:var(--panel);border:2px dashed var(--line);border-radius:14px;min-height:60px;display:grid;place-items:center;font:700 32px var(--num);color:var(--mute)}
+.slot.f{border-style:solid;color:var(--ink)}
+.slot.sum{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pad{display:grid;gap:8px;grid-template-rows:auto minmax(0,1fr) auto}
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mod{background:var(--panel);border:2px solid var(--line);font:700 24px var(--num);min-height:58px}
+#mD.on{background:var(--green);border-color:#5fd18e}
+#mT.on{background:var(--red);border-color:#ff8b80}
+.nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(58px,1fr);gap:8px}
+.nums button{background:var(--key);font:700 clamp(28px,3.6vw,44px)/1 var(--num)}
+.nums.d button{box-shadow:inset 0 -5px 0 var(--green)}
+.nums.t button{box-shadow:inset 0 -5px 0 var(--red)}
+.extra{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.extra button{font:700 26px/1 var(--num);min-height:62px}
+#b25{background:var(--green)}
+#b50{background:var(--red)}
+#b0{background:#3a423e}
+#bU{background:transparent;border:2px solid var(--line);font-size:22px}
+@media (min-width:900px) and (orientation:landscape){
+ main{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ .left{grid-template-rows:minmax(0,1fr) auto}
+ .players.many{--c:2!important}
+}
+@media (max-width:640px){.players.many{--c:2!important}header h1{font-size:26px}.slot{font-size:22px;white-space:nowrap}.extra button{font-size:20px}#bU{font-size:17px}}
+.ov{position:fixed;inset:0;background:rgba(4,7,6,.82);display:none;place-items:start center;padding:16px;z-index:10;overflow:auto}
+.ov.show{display:grid}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;width:min(640px,100%);display:grid;gap:14px;margin-block:auto}
+.box h2{font-size:38px}
+.lab{font-weight:600;color:var(--mute);font-size:15px;margin-bottom:-6px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1 1 0;background:var(--key);font:700 22px var(--num);min-height:50px;border:2px solid transparent;padding:0 10px;white-space:nowrap}
+.seg button.on{background:var(--red);border-color:#ff8b80}
+#sFav button{flex:1 1 auto}
+#sRules button.on{background:var(--green);border-color:#5fd18e}
+#sNames{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.known{display:flex;flex-wrap:wrap;gap:6px}
+.known button{background:var(--key);border:1px solid var(--line);min-height:40px;padding:0 12px;font-weight:600;font-size:15px}
+.known button.on{background:var(--green);border-color:#5fd18e}
+input{font:16px Barlow,system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:46px}
+input.act{border-color:var(--gold)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row button{flex:1 1 140px;font:700 22px var(--num);min-height:56px}
+.pri{background:var(--red)}
+.sec{background:var(--key);border:1px solid var(--line)}
+.big{font:700 clamp(40px,7vw,64px)/1 var(--num);color:var(--gold)}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{padding:8px 6px;text-align:end;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+th{font:600 18px var(--num)}
+th:first-child,td:first-child{text-align:start;color:var(--mute)}
+td small{color:var(--mute);font-size:13px;margin-inline-start:4px}
+td.bust{color:#ff8b80}
+tfoot td{font-weight:600;border-bottom:0}
+.scroll{overflow-x:auto}
+.logwrap{max-height:42vh;overflow:auto}
+.logwrap thead th{position:sticky;top:0;background:var(--panel)}
+.toast{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.85);background:var(--red);color:#fff;font:700 72px/1 var(--num);padding:14px 40px;border-radius:20px;opacity:0;pointer-events:none;transition:.18s;z-index:20;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.note{font-size:13px;color:var(--mute);margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.tile{background:var(--key);border-radius:12px;padding:10px 12px}
+.tile b{display:block;font:700 34px/1 var(--num)}
+.tile span{font-size:13px;color:var(--mute)}
+.tile.hi b{color:var(--gold)}
+#readout{font-size:15px;color:var(--mute);min-height:22px}
+#readout b{color:var(--ink)}
+.chart{display:flex;align-items:stretch;gap:3px;height:170px;border-bottom:1px solid var(--mute);padding-top:24px}
+.col{flex:1 1 0;max-width:44px;display:flex;align-items:flex-end;background:none;border-radius:0;padding:0;min-height:0;position:relative}
+.col:active{transform:none}
+.col i{display:block;width:100%;height:var(--h);background:var(--green);border-radius:4px 4px 0 0}
+.col.sel i{background:#2fb866}
+.col em{position:absolute;left:50%;bottom:calc(var(--h) + 3px);transform:translateX(-50%);font:600 14px var(--num);font-style:normal;color:var(--ink);white-space:nowrap}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+.empty{color:var(--mute);margin:0}
+.danger{background:transparent;border:1px solid #ff8b80;color:#ffb3ab}
+.danger.arm{background:var(--red);color:#fff}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header>
+  <svg id="logo" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+  <h1>Dart-Zähler</h1>
+  <div id="info"></div>
+  <button class="hb" id="hProf">Spieler</button>
+  <button class="hb" id="hStats">Statistik</button>
+  <button class="hb" id="hNew">Neues Spiel</button>
+ </header>
+ <main>
+  <div class="left">
+   <div class="players" id="players"></div>
+   <div class="turn" id="turn"></div>
+  </div>
+  <div class="pad">
+   <div class="mods">
+    <button class="mod" id="mD">Double</button>
+    <button class="mod" id="mT">Triple</button>
+   </div>
+   <div class="nums" id="nums"></div>
+   <div class="extra">
+    <button id="b25">25</button>
+    <button id="b50">Bull</button>
+    <button id="b0">Miss</button>
+    <button id="bU">↶ Zurück</button>
+   </div>
+  </div>
+ </main>
+</div>
+
+<div class="ov" id="setup" role="dialog" aria-modal="true" aria-labelledby="setupT">
+ <div class="box">
+  <h2 id="setupT">Neues Spiel</h2>
+  <div class="lab">Startpunkte</div>
+  <div class="seg" id="sStart"><button data-v="301">301</button><button data-v="501">501</button><button data-v="701">701</button></div>
+  <div class="lab">Legs zum Sieg (First to)</div>
+  <div class="seg" id="sLegs"><button data-v="0">Frei</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
+  <div class="lab">Spieler</div>
+  <div class="seg" id="sCount"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div>
+  <div id="sNames">
+   <input id="name0" aria-label="Name Spieler 1" autocomplete="off">
+   <input id="name1" aria-label="Name Spieler 2" autocomplete="off">
+   <input id="name2" aria-label="Name Spieler 3" autocomplete="off">
+   <input id="name3" aria-label="Name Spieler 4" autocomplete="off">
+  </div>
+  <div id="knownWrap">
+   <p class="note" style="margin-bottom:6px">Gespeicherte Spieler antippen, um sie ins markierte Feld zu setzen:</p>
+   <div class="known" id="known"></div>
+  </div>
+  <div class="lab">Regeln</div>
+  <div class="seg" id="sRules"><button id="tDin">Double In</button><button id="tDout">Double Out</button></div>
+  <div class="lab">Lieblings-Double für Checkout-Vorschläge</div>
+  <div class="seg" id="sFav"><button data-v="0">Standard</button><button data-v="20">D20</button><button data-v="16">D16</button><button data-v="8">D8</button><button data-v="18">D18</button><button data-v="12">D12</button><button data-v="10">D10</button></div>
+  <div class="row"><button class="sec" id="sCancel">Abbrechen</button><button class="pri" id="sGo">Spiel starten</button></div>
+ </div>
+</div>
+
+<div class="ov" id="win" role="dialog" aria-modal="true" aria-labelledby="winT">
+ <div class="box">
+  <h2 id="winT"></h2>
+  <div id="winB"></div>
+  <div class="row"><button class="sec" id="wUndo">↶ Letzten Dart zurück</button><button class="sec" id="wStats">Statistik</button></div>
+  <div class="row" id="wActs"></div>
+ </div>
+</div>
+
+<div class="ov" id="stats" role="dialog" aria-modal="true" aria-labelledby="statsT">
+ <div class="box">
+  <h2 id="statsT">Statistik</h2>
+  <div class="scroll" id="statsB"></div>
+  <p class="note">Average = Punkte pro 3 Darts, Busts zählen als 0 Punkte. First 9 = die ersten 3 Aufnahmen eines Legs.</p>
+  <div class="row"><button class="sec" id="stClose">Schließen</button></div>
+ </div>
+</div>
+
+<div class="ov" id="prof" role="dialog" aria-modal="true" aria-labelledby="profT">
+ <div class="box">
+  <h2 id="profT">Spieler</h2>
+  <div class="known" id="pList"></div>
+  <div id="pBody"></div>
+  <div class="row"><button class="sec" id="pClose">Schließen</button></div>
+ </div>
+</div>
+
+<div class="toast" id="toast">BUST</div>
+
+<script>
+{
+const KEY = 'dartzaehler.v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isDefaultName = n => /^Spieler \d$/.test(n);
+
+/* ---------- Dartboard-Logo ---------- */
+{
+  const P = (r, a) => (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2);
+  const arc = (r1, r2, a1, a2, c) => `<path fill="${c}" d="M${P(r2,a1)}A${r2} ${r2} 0 0 1 ${P(r2,a2)}L${P(r1,a2)}A${r1} ${r1} 0 0 0 ${P(r1,a1)}Z"/>`;
+  let s = '<circle r="100" fill="#0b0f0d"/>';
+  for (let i = 0; i < 20; i++) {
+    const a1 = (i * 18 - 99) * Math.PI / 180, a2 = a1 + Math.PI / 10, ev = i % 2 === 0;
+    s += arc(56, 88, a1, a2, ev ? '#111' : '#efe6cf') + arc(10, 50, a1, a2, ev ? '#111' : '#efe6cf');
+    s += arc(88, 96, a1, a2, ev ? '#d9342b' : '#1d8f4c') + arc(50, 56, a1, a2, ev ? '#d9342b' : '#1d8f4c');
+  }
+  $('logo').innerHTML = s + '<circle r="10" fill="#1d8f4c"/><circle r="4.5" fill="#d9342b"/>';
+}
+
+/* ---------- Checkout ---------- */
+// Profi-Tabelle (Double Out, 3 Darts) für 41–170; darunter per Regel.
+const TABLE_SRC = `170 T20 T20 Bull|167 T20 T19 Bull|164 T20 T18 Bull|161 T20 T17 Bull|160 T20 T20 D20|158 T20 T20 D19|157 T20 T19 D20|156 T20 T20 D18|155 T20 T19 D19|154 T20 T18 D20|153 T20 T19 D18|152 T20 T20 D16|151 T20 T17 D20|150 T20 T18 D18|149 T20 T19 D16|148 T20 T16 D20|147 T20 T17 D18|146 T20 T18 D16|145 T20 T15 D20|144 T20 T20 D12|143 T20 T17 D16|142 T20 T14 D20|141 T20 T19 D12|140 T20 T20 D10|139 T20 T13 D20|138 T20 T18 D12|137 T20 T19 D10|136 T20 T20 D8|135 T20 T17 D12|134 T20 T14 D16|133 T20 T19 D8|132 T20 T16 D12|131 T20 T13 D16|130 T20 T18 D8|129 T19 T16 D12|128 T18 T14 D16|127 T20 T17 D8|126 T19 T19 D6|125 25 T20 D20|124 T20 T14 D11|123 T19 T16 D9|122 T18 T20 D4|121 T20 T11 D14|120 T20 20 D20|119 T19 T12 D13|118 T20 18 D20|117 T20 17 D20|116 T20 16 D20|115 T20 15 D20|114 T20 14 D20|113 T20 13 D20|112 T20 12 D20|111 T20 11 D20|110 T20 Bull|109 T20 9 D20|108 T20 16 D16|107 T19 Bull|106 T20 6 D20|105 T20 13 D16|104 T18 Bull|103 T19 6 D20|102 T20 10 D16|101 T17 Bull|100 T20 D20|99 T19 10 D16|98 T20 D19|97 T19 D20|96 T20 D18|95 T19 D19|94 T18 D20|93 T19 D18|92 T20 D16|91 T17 D20|90 T18 D18|89 T19 D16|88 T16 D20|87 T17 D18|86 T18 D16|85 T15 D20|84 T20 D12|83 T17 D16|82 Bull D16|81 T19 D12|80 T20 D10|79 T19 D11|78 T18 D12|77 T19 D10|76 T20 D8|75 T17 D12|74 T14 D16|73 T19 D8|72 T16 D12|71 T13 D16|70 T18 D8|69 T19 D6|68 T20 D4|67 T17 D8|66 T10 D18|65 25 D20|64 T16 D8|63 T13 D12|62 T10 D16|61 T15 D8|60 20 D20|59 19 D20|58 18 D20|57 17 D20|56 16 D20|55 15 D20|54 14 D20|53 13 D20|52 12 D20|51 11 D20|50 10 D20|49 9 D20|48 16 D16|47 15 D16|46 6 D20|45 13 D16|44 12 D16|43 3 D20|42 10 D16|41 9 D16`;
+const TABLE = {};
+TABLE_SRC.split('|').forEach(r => { const [s, ...d] = r.split(' '); TABLE[+s] = d; });
+for (let n = 2; n <= 40; n++) {
+  if (n % 2 === 0) TABLE[n] = ['D' + n / 2];
+  else { const d = [32, 16, 8, 4, 2].find(x => x < n); TABLE[n] = [String(n - d), 'D' + d / 2]; }
+}
+const val = l => l === 'Bull' ? 50 : l[0] === 'T' ? 3 * l.slice(1) : l[0] === 'D' ? 2 * l.slice(1) : +l;
+
+const SEGS = [];
+for (let n = 20; n >= 1; n--) SEGS.push({ l: 'T' + n, v: 3 * n });
+for (let n = 20; n >= 1; n--) SEGS.push({ l: String(n), v: n });
+SEGS.push({ l: '25', v: 25 }, { l: 'Bull', v: 50 });
+for (let n = 20; n >= 1; n--) SEGS.push({ l: 'D' + n, v: 2 * n });
+SEGS.forEach((s, i) => s.r = i);
+const BYVAL = [], BYVAL_ND = [];
+for (const s of SEGS) {
+  if (!BYVAL[s.v]) BYVAL[s.v] = s;
+  if (s.l[0] !== 'D' && !BYVAL_ND[s.v]) BYVAL_ND[s.v] = s;
+}
+const FIN = [20,16,18,12,10,8,14,6,4,2,19,17,15,13,11,9,7,5,3,1].map((n, i) => ({ l: 'D' + n, v: 2 * n, r: i }));
+FIN.push({ l: 'Bull', v: 50, r: FIN.length });
+
+// Suche: wenigste Darts, dann bevorzugtes Finish, dann einfache Setups.
+function search(score, darts, fins, by) {
+  let best = null;
+  for (let k = 1; k <= darts && !best; k++) {
+    let bc = Infinity;
+    for (const f of fins) {
+      const rest = score - f.v, base = f.r * 1000;
+      if (rest < 0) continue;
+      if (k === 1) { if (rest === 0 && base < bc) { bc = base; best = [f]; } continue; }
+      if (rest === 0) continue;
+      if (k === 2) { const s = by[rest]; if (s && base + s.r < bc) { bc = base + s.r; best = [s, f]; } continue; }
+      for (const a of SEGS) {
+        if (!by[a.v] || by[a.v] !== a) continue;
+        const r2 = rest - a.v; if (r2 <= 0) continue;
+        const b = by[r2]; if (!b) continue;
+        const c = base + a.r + b.r;
+        if (c < bc) { bc = c; best = a.r <= b.r ? [a, b, f] : [b, a, f]; }
+      }
+    }
+  }
+  return best && best.map(s => s.l);
+}
+const memo = new Map();
+function checkout(score, darts, dout, fav) {
+  const key = [score, darts, dout, fav].join('|');
+  if (memo.has(key)) return memo.get(key);
+  let out = null;
+  if (!dout) out = search(score, darts, SEGS, BYVAL);
+  else {
+    const t = TABLE[score];
+    if (fav) {
+      const max = t ? Math.min(darts, t.length) : darts;
+      out = search(score, max, [{ l: 'D' + fav, v: 2 * fav, r: 0 }], BYVAL_ND);
+    }
+    if (!out && t && t.length <= darts) out = t;
+    if (!out) out = search(score, darts, FIN, BYVAL);
+  }
+  memo.set(key, out);
+  return out;
+}
+
+/* ---------- Zustand ---------- */
+let S, mod = 0;
+const DEF_SET = { start: 501, din: false, dout: true, count: 2, legs: 3, fav: 0, names: ['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'] };
+const defaults = () => ({ settings: { ...DEF_SET, names: DEF_SET.names.slice() }, game: null, undo: [], hist: {} });
+const newStats = () => ({ darts: 0, pts: 0, high: 0, t180: 0, t140: 0, t100: 0, out: 0, legs: 0, f9d: 0, f9p: 0 });
+function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && d.settings ? d : null; } catch (e) { return null; } }
+function save() { syncHistory(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function fix(d) {
+  d.settings = { ...DEF_SET, ...d.settings };
+  d.hist = d.hist || {};
+  d.undo = d.undo || [];
+  if (d.game) {
+    const g = d.game;
+    g.log = g.log || [];
+    g.id = g.id || String(Date.now());
+    g.date = g.date || Date.now();
+    g.mfirst = g.mfirst || 0;
+  }
+  return d;
+}
+
+function newGame(first = 0) {
+  const st = S.settings;
+  const players = st.names.slice(0, st.count).map(name => ({ name, score: st.start, open: !st.din, legDarts: 0, legTurns: 0, last: null, stats: newStats() }));
+  first = first % players.length;
+  S.game = { id: String(Date.now()), date: Date.now(), players, cur: first, first, mfirst: first, leg: 1, turn: [], tStart: st.start, tOpen: !st.din, over: null, log: [] };
+  S.undo = [];
+}
+function nextLeg() {
+  const g = S.game, st = S.settings;
+  g.first = (g.first + 1) % g.players.length;
+  g.players.forEach(p => Object.assign(p, { score: st.start, open: !st.din, legDarts: 0, legTurns: 0, last: null }));
+  Object.assign(g, { cur: g.first, leg: g.leg + 1, turn: [], tStart: st.start, tOpen: !st.din, over: null, log: [] });
+  S.undo = [];
+}
+
+function hit(n, m) {
+  const g = S.game; if (!g || g.over) return;
+  S.undo.push(JSON.stringify(g)); if (S.undo.length > 80) S.undo.shift();
+  const st = S.settings, p = g.players[g.cur];
+  const v = n * m, dbl = m === 2 && n > 0;
+  const label = n === 0 ? '0' : n === 25 ? (m === 2 ? 'Bull' : '25') : (m === 3 ? 'T' : m === 2 ? 'D' : '') + n;
+  let eff = v;
+  if (st.din && !p.open) { if (dbl) p.open = true; else eff = 0; }
+  const ns = p.score - eff;
+  g.turn.push(label);
+  const bust = ns < 0 || (st.dout && ns === 1) || (ns === 0 && st.dout && !dbl);
+  mod = 0;
+  if (bust) { p.score = g.tStart; p.open = g.tOpen; endTurn(true); toast('BUST'); }
+  else {
+    p.score = ns;
+    if (ns === 0) endTurn(false, true);
+    else if (g.turn.length === 3) endTurn(false);
+  }
+  render(); save();
+}
+function endTurn(bust, won) {
+  const g = S.game, p = g.players[g.cur], s = p.stats, st = S.settings;
+  const pts = bust ? 0 : g.tStart - p.score, d = g.turn.length;
+  s.darts += d; s.pts += pts; p.legDarts += d;
+  if (p.legTurns < 3) { s.f9d += d; s.f9p += pts; }
+  p.legTurns++;
+  if (pts > s.high) s.high = pts;
+  if (pts === 180) s.t180++; else if (pts >= 140) s.t140++; else if (pts >= 100) s.t100++;
+  p.last = { darts: g.turn.slice(), pts, bust };
+  g.log.push({ p: g.cur, d: g.turn.slice(), pts, bust, rest: p.score });
+  if (won) {
+    if (pts > s.out) s.out = pts;
+    s.legs++;
+    g.over = { who: g.cur, pts, darts: g.turn.slice(), match: !!st.legs && s.legs >= st.legs };
+  } else g.cur = (g.cur + 1) % g.players.length;
+  g.turn = [];
+  g.tStart = g.players[g.cur].score;
+  g.tOpen = g.players[g.cur].open;
+}
+function undo() {
+  if (!S.undo.length) return;
+  S.game = JSON.parse(S.undo.pop());
+  mod = 0; render(); save();
+}
+
+/* ---------- Spielerprofile / Verlauf ---------- */
+function syncHistory() {
+  const g = S.game; if (!g) return;
+  const st = S.settings, played = g.players.reduce((a, p) => a + p.stats.legs, 0);
+  g.players.forEach((p, i) => {
+    if (isDefaultName(p.name)) return;
+    const list = S.hist[p.name] || (S.hist[p.name] = []);
+    const idx = list.findIndex(e => e.id === g.id);
+    if (!p.stats.darts) { if (idx >= 0) list.splice(idx, 1); if (!list.length) delete S.hist[p.name]; return; }
+    const e = idx >= 0 ? list[idx] : { id: g.id, date: g.date };
+    Object.assign(e, p.stats, {
+      start: st.start, played,
+      opp: g.players.filter((_, j) => j !== i).map(q => q.name),
+      won: g.over && g.over.match ? g.over.who === i : null
+    });
+    if (idx < 0) { list.push(e); if (list.length > 300) list.shift(); }
+  });
+}
+const profNames = () => Object.keys(S.hist).sort((a, b) => last(S.hist[b]).date - last(S.hist[a]).date);
+const last = l => l[l.length - 1] || { date: 0 };
+const dfmt = t => new Date(t).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: '2-digit' });
+
+let selProf = null, delArm = false, selBar = -1;
+function showProfiles() {
+  const names = profNames();
+  if (!names.includes(selProf)) selProf = names[0] || null;
+  $('pList').innerHTML = names.map(n => `<button data-n="${esc(n)}" class="${n === selProf ? 'on' : ''}">${esc(n)}</button>`).join('');
+  if (!selProf) {
+    $('pBody').innerHTML = '<p class="empty">Noch keine Spielerprofile. Gib beim Start eines Spiels eigene Namen ein (statt „Spieler 1“), dann werden Averages und Rekorde hier pro Spieler gespeichert.</p>';
+  } else {
+    const L = S.hist[selProf], sum = k => L.reduce((a, e) => a + (e[k] || 0), 0), max = k => Math.max(0, ...L.map(e => e[k] || 0));
+    const a3 = (p, d) => d ? (p / d * 3).toFixed(1) : '–';
+    const best = L.reduce((b, e) => e.darts >= 9 && e.pts / e.darts > b ? e.pts / e.darts : b, 0);
+    const matches = L.filter(e => e.won !== null);
+    const tiles = [
+      ['Average gesamt', a3(sum('pts'), sum('darts')), 1], ['Bester Spiel-Ø', best ? (best * 3).toFixed(1) : '–'],
+      ['First 9 Ø', a3(sum('f9p'), sum('f9d'))], ['Höchste Aufnahme', max('high')],
+      ['Höchstes Finish', max('out') || '–'], ['180er', sum('t180')],
+      ['Legs gewonnen', sum('legs') + ' / ' + sum('played')], ['Matches gewonnen', matches.filter(e => e.won).length + ' / ' + matches.length]
+    ];
+    const recent = L.slice(-20);
+    const avgs = recent.map(e => e.darts ? e.pts / e.darts * 3 : 0);
+    const top = Math.max(...avgs, 1);
+    const bestI = avgs.indexOf(Math.max(...avgs));
+    if (selBar < 0 || selBar >= recent.length) selBar = recent.length - 1;
+    const bars = recent.map((e, i) => {
+      const h = (avgs[i] / top * 100).toFixed(1) + '%';
+      const lbl = (i === bestI || i === recent.length - 1) ? `<em>${avgs[i].toFixed(1)}</em>` : '';
+      return `<button class="col${i === selBar ? ' sel' : ''}" data-i="${i}" style="--h:${h}" aria-label="${dfmt(e.date)}: Average ${avgs[i].toFixed(1)}"><i></i>${lbl}</button>`;
+    }).join('');
+    const rows = L.slice(-10).reverse().map(e => `<tr><td>${dfmt(e.date)}</td><td>${e.opp.length ? esc(e.opp.join(', ')) : 'Training'}</td><td>${a3(e.pts, e.darts)}</td><td>${e.legs}/${e.played}</td><td>${e.won === null ? 'offen' : e.won ? 'Sieg' : 'Niederlage'}</td></tr>`).join('');
+    $('pBody').innerHTML = `
+      <div class="tiles">${tiles.map(([l, v, hi]) => `<div class="tile${hi ? ' hi' : ''}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      <h3 style="font-size:24px">Average der letzten ${recent.length} Spiele</h3>
+      <div id="readout"></div>
+      <div class="chart" id="chart">${bars}</div>
+      <div class="axis"><span>${dfmt(recent[0].date)}</span><span>${dfmt(last(recent).date)}</span></div>
+      <div class="scroll"><table><thead><tr><th>Datum</th><th>Gegen</th><th>Ø</th><th>Legs</th><th>Ergebnis</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="row"><button class="danger${delArm ? ' arm' : ''}" id="pDel">${delArm ? 'Wirklich alle Daten von ' + esc(selProf) + ' löschen?' : 'Spieler löschen'}</button></div>`;
+    readout(recent);
+    $('chart').onclick = e => { const b = e.target.closest('.col'); if (b) { selBar = +b.dataset.i; showProfiles(); } };
+    $('chart').onpointerover = e => { const b = e.target.closest('.col'); if (b && e.pointerType === 'mouse') readout(recent, +b.dataset.i); };
+    $('pDel').onclick = () => {
+      if (!delArm) { delArm = true; showProfiles(); return; }
+      delete S.hist[selProf]; selProf = null; delArm = false;
+      try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+      showProfiles();
+    };
+  }
+  $('prof').classList.add('show');
+}
+function readout(recent, i = selBar) {
+  const e = recent[i]; if (!e) return;
+  $('readout').innerHTML = `${dfmt(e.date)} · <b>Ø ${(e.pts / e.darts * 3).toFixed(1)}</b> · ${e.opp.length ? 'gegen ' + esc(e.opp.join(', ')) : 'Training'} · Legs ${e.legs}/${e.played} · höchste Aufnahme ${e.high}`;
+}
+
+/* ---------- Anzeige ---------- */
+const avg = s => s.darts ? (s.pts / s.darts * 3).toFixed(1) : '–';
+const chips = a => a.map(x => `<span class="chip">${esc(x)}</span>`).join('');
+function finishHint(p, darts, active) {
+  const st = S.settings;
+  if (st.din && !p.open) return `<span class="hint">Noch kein Double – Punkte zählen ab dem ersten Double</span>`;
+  if (p.score > (st.dout ? 170 : 180)) return '';
+  const co = checkout(p.score, darts, st.dout, st.fav);
+  if (co) return chips(co);
+  return active ? `<span class="hint">Kein Finish mit ${darts} Dart${darts > 1 ? 's' : ''}</span>` : '';
+}
+function infoText() {
+  const st = S.settings, g = S.game;
+  return [st.start, st.din && 'Double In', st.dout ? 'Double Out' : 'Single Out', st.legs ? 'First to ' + st.legs : 'Freies Spiel', g && 'Leg ' + g.leg].filter(Boolean).join(' · ');
+}
+function render() {
+  const g = S.game;
+  $('info').textContent = infoText();
+  const pl = $('players');
+  if (!g) { pl.innerHTML = ''; $('turn').innerHTML = ''; return; }
+  pl.style.setProperty('--c', g.players.length);
+  pl.classList.toggle('many', g.players.length > 2);
+  pl.innerHTML = g.players.map((p, i) => {
+    const on = i === g.cur && !g.over, left = on ? 3 - g.turn.length : 3;
+    const lastT = p.last ? (p.last.bust ? 'Bust' : p.last.pts) + ' (' + p.last.darts.join(' · ') + ')' : '–';
+    return `<div class="card${on ? ' on' : ''}">
+      <div class="nm"><span>${esc(p.name)}</span><span class="lg">${p.stats.legs || S.settings.legs ? 'Legs ' + p.stats.legs : ''}</span></div>
+      <div class="sc">${p.score}</div>
+      <div class="co">${finishHint(p, left, on)}</div>
+      <div class="meta">Ø ${avg(p.stats)} · Darts ${p.legDarts} · Letzte: ${esc(lastT)}</div>
+    </div>`;
+  }).join('');
+  const t = g.turn, sum = g.tStart - g.players[g.cur].score;
+  $('turn').innerHTML = [0, 1, 2].map(i => `<div class="slot${t[i] ? ' f' : ''}">${t[i] ? esc(t[i]) : 'Dart ' + (i + 1)}</div>`).join('')
+    + `<div class="slot sum">${t.length ? '= ' + sum : esc(g.players[g.cur].name.split(' ')[0])}</div>`;
+  $('mD').classList.toggle('on', mod === 2);
+  $('mT').classList.toggle('on', mod === 3);
+  $('nums').className = 'nums' + (mod === 2 ? ' d' : mod === 3 ? ' t' : '');
+  if (g.over) showWin(); else $('win').classList.remove('show');
+}
+function legTable(g) {
+  const per = g.players.map((_, i) => g.log.filter(e => e.p === i));
+  const rounds = Math.max(...per.map(l => l.length));
+  let body = '';
+  for (let r = 0; r < rounds; r++) {
+    body += `<tr><td>${r + 1}</td>` + per.map(l => {
+      const e = l[r]; if (!e) return '<td></td>';
+      return e.bust ? `<td class="bust" title="${esc(e.d.join(' · '))}">Bust<small>${e.rest}</small></td>`
+        : `<td title="${esc(e.d.join(' · '))}">${e.pts}<small>${e.rest}</small></td>`;
+    }).join('') + '</tr>';
+  }
+  const foot = per.map(l => { const d = l.reduce((a, e) => a + e.d.length, 0), p = l.reduce((a, e) => a + e.pts, 0); return `<td>${d ? (p / d * 3).toFixed(1) : '–'}</td>`; }).join('');
+  return `<div class="logwrap"><table><thead><tr><th>Runde</th>${g.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Ø im Leg</td>${foot}</tr></tfoot></table></div><p class="note">Punkte der Aufnahme, klein daneben der Rest.</p>`;
+}
+function showWin() {
+  const g = S.game, o = g.over, p = g.players[o.who];
+  const score = g.players.map(q => q.stats.legs).join(' : ');
+  $('winT').textContent = o.match ? `${p.name} gewinnt das Match!` : `${p.name} gewinnt Leg ${g.leg}!`;
+  const stand = g.players.length > 1 ? `<p style="margin:0">Stand: ${g.players.map(q => esc(q.name)).join(' – ')} &nbsp;<b>${score}</b></p>` : '';
+  $('winB').innerHTML = `<div class="big">${o.pts} Finish</div>
+    <div class="co" style="margin:8px 0">${chips(o.darts)}</div>
+    <p style="margin:0 0 6px">${p.legDarts} Darts im Leg</p>${stand}
+    <h3 style="font-size:22px;margin:14px 0 4px">Alle Aufnahmen</h3>${legTable(g)}`;
+  $('wActs').innerHTML = o.match
+    ? `<button class="sec" id="wNew">Neues Spiel</button><button class="pri" id="wRev">Revanche</button>`
+    : `<button class="pri" id="wNext">Nächstes Leg</button>`;
+  if (o.match) {
+    $('wNew').onclick = () => { $('win').classList.remove('show'); openSetup(); };
+    $('wRev').onclick = () => { newGame(g.mfirst + 1); mod = 0; render(); save(); };
+  } else $('wNext').onclick = () => { nextLeg(); render(); save(); };
+  $('win').classList.add('show');
+}
+function showStats() {
+  const g = S.game; if (!g) return;
+  const rows = [
+    ['Average', s => avg(s)],
+    ['First 9 Ø', s => s.f9d ? (s.f9p / s.f9d * 3).toFixed(1) : '–'],
+    ['Höchste Aufnahme', s => s.high],
+    ['180', s => s.t180], ['140+', s => s.t140], ['100+', s => s.t100],
+    ['Höchstes Finish', s => s.out || '–'],
+    ['Legs', s => s.legs], ['Darts gesamt', s => s.darts]
+  ];
+  $('statsB').innerHTML = `<table><thead><tr><th></th>${g.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>`
+    + rows.map(([l, f]) => `<tr><td>${l}</td>${g.players.map(p => `<td>${f(p.stats)}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+  $('stats').classList.add('show');
+}
+let tt;
+function toast(txt) { const e = $('toast'); e.textContent = txt; e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 900); }
+
+/* ---------- Setup ---------- */
+let draft, slot = 0;
+function openSetup() {
+  draft = JSON.parse(JSON.stringify(S.settings));
+  for (let i = 0; i < 4; i++) $('name' + i).value = draft.names[i] || 'Spieler ' + (i + 1);
+  slot = 0;
+  drawSetup();
+  $('sCancel').style.display = S.game ? '' : 'none';
+  $('setup').classList.add('show');
+}
+function drawSetup() {
+  const mark = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle('on', +b.dataset.v === v));
+  mark('sStart', draft.start); mark('sCount', draft.count); mark('sLegs', draft.legs); mark('sFav', draft.fav);
+  if (slot >= draft.count) slot = 0;
+  for (let i = 0; i < 4; i++) { $('name' + i).style.display = i < draft.count ? '' : 'none'; $('name' + i).classList.toggle('act', i === slot); }
+  $('tDin').classList.toggle('on', draft.din);
+  $('tDout').classList.toggle('on', draft.dout);
+  $('sFav').style.opacity = draft.dout ? '' : '.45';
+  const names = profNames(), used = [0, 1, 2, 3].slice(0, draft.count).map(i => $('name' + i).value.trim());
+  $('knownWrap').style.display = names.length ? '' : 'none';
+  $('known').innerHTML = names.map(n => `<button data-n="${esc(n)}" class="${used.includes(n) ? 'on' : ''}">${esc(n)}</button>`).join('');
+}
+
+/* ---------- Events ---------- */
+$('nums').innerHTML = Array.from({ length: 20 }, (_, i) => `<button data-n="${i + 1}">${i + 1}</button>`).join('');
+$('nums').addEventListener('click', e => { const b = e.target.closest('button'); if (b) hit(+b.dataset.n, mod || 1); });
+$('mD').onclick = () => { mod = mod === 2 ? 0 : 2; render(); };
+$('mT').onclick = () => { mod = mod === 3 ? 0 : 3; render(); };
+$('b25').onclick = () => hit(25, 1);
+$('b50').onclick = () => hit(25, 2);
+$('b0').onclick = () => hit(0, 1);
+$('bU').onclick = undo;
+$('wUndo').onclick = undo;
+$('wStats').onclick = showStats;
+$('hStats').onclick = showStats;
+$('stClose').onclick = () => $('stats').classList.remove('show');
+$('hProf').onclick = () => { delArm = false; selBar = -1; showProfiles(); };
+$('pClose').onclick = () => { delArm = false; $('prof').classList.remove('show'); };
+$('pList').onclick = e => { const b = e.target.closest('button'); if (b) { selProf = b.dataset.n; delArm = false; selBar = -1; showProfiles(); } };
+$('hNew').onclick = openSetup;
+const segPick = (id, k) => $(id).onclick = e => { const b = e.target.closest('button'); if (b) { draft[k] = +b.dataset.v; drawSetup(); } };
+segPick('sStart', 'start'); segPick('sCount', 'count'); segPick('sLegs', 'legs'); segPick('sFav', 'fav');
+for (let i = 0; i < 4; i++) {
+  $('name' + i).addEventListener('focus', () => { slot = i; drawSetup(); });
+  $('name' + i).addEventListener('input', drawSetup);
+}
+$('known').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $('name' + slot).value = b.dataset.n;
+  slot = (slot + 1) % draft.count;
+  drawSetup();
+};
+$('tDin').onclick = () => { draft.din = !draft.din; drawSetup(); };
+$('tDout').onclick = () => { draft.dout = !draft.dout; drawSetup(); };
+$('sCancel').onclick = () => $('setup').classList.remove('show');
+$('sGo').onclick = () => {
+  for (let i = 0; i < 4; i++) draft.names[i] = $('name' + i).value.trim().slice(0, 24) || 'Spieler ' + (i + 1);
+  S.settings = draft; newGame();
+  $('setup').classList.remove('show');
+  mod = 0; render(); save();
+};
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  $('stats').classList.remove('show'); $('prof').classList.remove('show');
+  if (S.game) $('setup').classList.remove('show');
+});
+
+/* ---------- Start ---------- */
+function start(d) {
+  S = fix((d && d.settings) ? d : (load() || defaults()));
+  render();
+  if (!S.game) openSetup();
+}
+const hot = window.claude && window.claude.hot;
+if (hot) hot.snapshot(() => S);
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data || {});
+
+// Offline-Modus (nur wenn die Seite z. B. über GitHub Pages läuft)
+try {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+} catch (e) {}
+
+window.__dart = { checkout, TABLE, val, get S() { return S; } };
+}
+</script>
+</body>
+</html>
