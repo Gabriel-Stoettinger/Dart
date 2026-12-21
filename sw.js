@@ -1,11 +1,11 @@
 // Offline-Speicher für den Dart-Zähler.
 // Bei jeder neuen Version VERSION erhöhen, damit iPads die Änderungen laden.
-const VERSION = 'dart-v2';
+const VERSION = 'dart-v5';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
-  'fonts/barlow-400.woff2', 'fonts/barlow-600.woff2',
-  'fonts/barlowc-600.woff2', 'fonts/barlowc-700.woff2'
+  'barlow-400.woff2', 'barlow-600.woff2',
+  'barlowc-600.woff2', 'barlowc-700.woff2'
 ];
 
 self.addEventListener('install', e => {

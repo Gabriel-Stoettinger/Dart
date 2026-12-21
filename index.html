@@ -14,10 +14,10 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <style>
-@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fonts/barlow-400.woff2) format("woff2")}
-@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format("woff2")}
-@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlowc-600.woff2) format("woff2")}
-@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlowc-700.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(barlow-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(barlowc-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(barlowc-700.woff2) format("woff2")}
 :root{color-scheme:dark;--bg:#0f1412;--panel:#1a211e;--key:#232c28;--line:#2e3833;--ink:#f3ecd8;--mute:#a7ae9f;--red:#d9342b;--green:#1d8f4c;--gold:#f4c64f;--num:"Barlow Condensed","Arial Narrow","Helvetica Neue",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,-apple-system,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -82,6 +82,7 @@ main{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-row
 .seg button{flex:1 1 0;background:var(--key);font:700 22px var(--num);min-height:50px;border:2px solid transparent;padding:0 10px;white-space:nowrap}
 .seg button.on{background:var(--red);border-color:#ff8b80}
 #sFav button{flex:1 1 auto}
+#sndSeg button.on{background:var(--green);border-color:#5fd18e}
 #sRules button.on{background:var(--green);border-color:#5fd18e}
 #sNames{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 .known{display:flex;flex-wrap:wrap;gap:6px}
@@ -106,6 +107,9 @@ tfoot td{font-weight:600;border-bottom:0}
 .logwrap thead th{position:sticky;top:0;background:var(--panel)}
 .toast{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.85);background:var(--red);color:#fff;font:700 72px/1 var(--num);padding:14px 40px;border-radius:20px;opacity:0;pointer-events:none;transition:.18s;z-index:20;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.toast.good{background:var(--green);font-size:56px}
+.card.fin{opacity:.55}
+.card.fin .chip{background:var(--green);color:#fff}
 .note{font-size:13px;color:var(--mute);margin:0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .tile{background:var(--key);border-radius:12px;padding:10px 12px}
@@ -133,6 +137,7 @@ tfoot td{font-weight:600;border-bottom:0}
   <svg id="logo" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
   <h1>Dart-Zähler</h1>
   <div id="info"></div>
+  <button class="hb" id="hSnd">Ton an</button>
   <button class="hb" id="hProf">Spieler</button>
   <button class="hb" id="hStats">Statistik</button>
   <button class="hb" id="hNew">Neues Spiel</button>
@@ -178,7 +183,7 @@ tfoot td{font-weight:600;border-bottom:0}
    <div class="known" id="known"></div>
   </div>
   <div class="lab">Regeln</div>
-  <div class="seg" id="sRules"><button id="tDin">Double In</button><button id="tDout">Double Out</button></div>
+  <div class="seg" id="sRules"><button id="tDin">Double In</button><button id="tDout">Double Out</button><button id="tPlaces">Plätze ausspielen</button></div>
   <div class="lab">Lieblings-Double für Checkout-Vorschläge</div>
   <div class="seg" id="sFav"><button data-v="0">Standard</button><button data-v="20">D20</button><button data-v="16">D16</button><button data-v="8">D8</button><button data-v="18">D18</button><button data-v="12">D12</button><button data-v="10">D10</button></div>
   <div class="row"><button class="sec" id="sCancel">Abbrechen</button><button class="pri" id="sGo">Spiel starten</button></div>
@@ -209,6 +214,15 @@ tfoot td{font-weight:600;border-bottom:0}
   <div class="known" id="pList"></div>
   <div id="pBody"></div>
   <div class="row"><button class="sec" id="pClose">Schließen</button></div>
+ </div>
+</div>
+
+<div class="ov" id="snd" role="dialog" aria-modal="true" aria-labelledby="sndT">
+ <div class="box">
+  <h2 id="sndT">Ton</h2>
+  <div class="seg" id="sndSeg"><button data-k="click">Klick pro Dart</button><button data-k="fx">Signale</button><button data-k="voice">Sprachansage</button></div>
+  <p class="note">Signale gibt es bei Bust, 180, Leg- und Matchgewinn. Die Sprachansage nennt die Punkte jeder Aufnahme und im Finish-Bereich den Rest. Kein Ton? Lautstärke am iPad prüfen und beim iPhone den Stummschalter.</p>
+  <div class="row"><button class="sec" id="sndTest">Testen</button><button class="sec" id="sndOff">Alles aus</button><button class="pri" id="sndClose">Fertig</button></div>
  </div>
 </div>
 
@@ -302,14 +316,18 @@ function checkout(score, darts, dout, fav) {
 
 /* ---------- Zustand ---------- */
 let S, mod = 0;
-const DEF_SET = { start: 501, din: false, dout: true, count: 2, legs: 3, fav: 0, names: ['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'] };
-const defaults = () => ({ settings: { ...DEF_SET, names: DEF_SET.names.slice() }, game: null, undo: [], hist: {} });
-const newStats = () => ({ darts: 0, pts: 0, high: 0, t180: 0, t140: 0, t100: 0, out: 0, legs: 0, f9d: 0, f9p: 0 });
+const DEF_SET = { start: 501, din: false, dout: true, count: 2, legs: 3, fav: 0, places: false, names: ['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'] };
+const SND_DEF = { click: true, fx: true, voice: true };
+const defaults = () => ({ settings: { ...DEF_SET, names: DEF_SET.names.slice() }, game: null, undo: [], hist: {}, sound: { ...SND_DEF } });
+const newStats = () => ({ darts: 0, pts: 0, high: 0, t180: 0, t140: 0, t100: 0, out: 0, legs: 0, f9d: 0, f9p: 0, pl: [0, 0, 0, 0] });
+const placesOn = () => S.settings.places && S.game && S.game.players.length >= 3;
+const nextActive = (g, i) => { for (let k = 1; k <= g.players.length; k++) { const j = (i + k) % g.players.length; if (!g.players[j].place) return j; } return i; };
 function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && d.settings ? d : null; } catch (e) { return null; } }
 function save() { syncHistory(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function fix(d) {
   d.settings = { ...DEF_SET, ...d.settings };
   d.hist = d.hist || {};
+  d.sound = { ...SND_DEF, ...d.sound };
   d.undo = d.undo || [];
   if (d.game) {
     const g = d.game;
@@ -317,22 +335,24 @@ function fix(d) {
     g.id = g.id || String(Date.now());
     g.date = g.date || Date.now();
     g.mfirst = g.mfirst || 0;
+    g.done = g.done || [];
+    g.players.forEach(p => { p.stats.pl = p.stats.pl || [0, 0, 0, 0]; p.place = p.place || 0; });
   }
   return d;
 }
 
 function newGame(first = 0) {
   const st = S.settings;
-  const players = st.names.slice(0, st.count).map(name => ({ name, score: st.start, open: !st.din, legDarts: 0, legTurns: 0, last: null, stats: newStats() }));
+  const players = st.names.slice(0, st.count).map(name => ({ name, score: st.start, open: !st.din, legDarts: 0, legTurns: 0, last: null, place: 0, stats: newStats() }));
   first = first % players.length;
-  S.game = { id: String(Date.now()), date: Date.now(), players, cur: first, first, mfirst: first, leg: 1, turn: [], tStart: st.start, tOpen: !st.din, over: null, log: [] };
+  S.game = { id: String(Date.now()), date: Date.now(), players, cur: first, first, mfirst: first, leg: 1, turn: [], tStart: st.start, tOpen: !st.din, over: null, log: [], done: [], win: null };
   S.undo = [];
 }
 function nextLeg() {
   const g = S.game, st = S.settings;
   g.first = (g.first + 1) % g.players.length;
-  g.players.forEach(p => Object.assign(p, { score: st.start, open: !st.din, legDarts: 0, legTurns: 0, last: null }));
-  Object.assign(g, { cur: g.first, leg: g.leg + 1, turn: [], tStart: st.start, tOpen: !st.din, over: null, log: [] });
+  g.players.forEach(p => Object.assign(p, { score: st.start, open: !st.din, legDarts: 0, legTurns: 0, last: null, place: 0 }));
+  Object.assign(g, { cur: g.first, leg: g.leg + 1, turn: [], tStart: st.start, tOpen: !st.din, over: null, log: [], done: [], win: null });
   S.undo = [];
 }
 
@@ -344,7 +364,7 @@ function hit(n, m) {
   const label = n === 0 ? '0' : n === 25 ? (m === 2 ? 'Bull' : '25') : (m === 3 ? 'T' : m === 2 ? 'D' : '') + n;
   let eff = v;
   if (st.din && !p.open) { if (dbl) p.open = true; else eff = 0; }
-  const ns = p.score - eff;
+  const ns = p.score - eff, logLen = g.log.length;
   g.turn.push(label);
   const bust = ns < 0 || (st.dout && ns === 1) || (ns === 0 && st.dout && !dbl);
   mod = 0;
@@ -354,6 +374,8 @@ function hit(n, m) {
     if (ns === 0) endTurn(false, true);
     else if (g.turn.length === 3) endTurn(false);
   }
+  fx('click');
+  if (g.log.length > logLen) announce(g.log[g.log.length - 1]);
   render(); save();
 }
 function endTurn(bust, won) {
@@ -368,9 +390,17 @@ function endTurn(bust, won) {
   g.log.push({ p: g.cur, d: g.turn.slice(), pts, bust, rest: p.score });
   if (won) {
     if (pts > s.out) s.out = pts;
-    s.legs++;
-    g.over = { who: g.cur, pts, darts: g.turn.slice(), match: !!st.legs && s.legs >= st.legs };
-  } else g.cur = (g.cur + 1) % g.players.length;
+    g.done.push(g.cur);
+    p.place = g.done.length;
+    if (p.place === 1) { s.legs++; g.win = { who: g.cur, pts, darts: g.turn.slice() }; }
+    const left = g.players.map((_, i) => i).filter(i => !g.players[i].place);
+    if (!placesOn() || left.length <= 1) {
+      left.forEach(i => { g.done.push(i); g.players[i].place = g.done.length; });
+      if (placesOn()) g.players.forEach(q => q.stats.pl[q.place - 1]++);
+      const w = g.players[g.win.who].stats;
+      g.over = { ...g.win, match: !!st.legs && w.legs >= st.legs };
+    } else g.cur = nextActive(g, g.cur);
+  } else g.cur = nextActive(g, g.cur);
   g.turn = [];
   g.tStart = g.players[g.cur].score;
   g.tOpen = g.players[g.cur].open;
@@ -419,7 +449,9 @@ function showProfiles() {
       ['Average gesamt', a3(sum('pts'), sum('darts')), 1], ['Bester Spiel-Ø', best ? (best * 3).toFixed(1) : '–'],
       ['First 9 Ø', a3(sum('f9p'), sum('f9d'))], ['Höchste Aufnahme', max('high')],
       ['Höchstes Finish', max('out') || '–'], ['180er', sum('t180')],
-      ['Legs gewonnen', sum('legs') + ' / ' + sum('played')], ['Matches gewonnen', matches.filter(e => e.won).length + ' / ' + matches.length]
+      ['Legs gewonnen', sum('legs') + ' / ' + sum('played')], ['Matches gewonnen', matches.filter(e => e.won).length + ' / ' + matches.length],
+      ...(() => { const pl = [0, 1, 2, 3].map(k => L.reduce((a, e) => a + ((e.pl || [])[k] || 0), 0)), n = pl.reduce((a, b) => a + b, 0);
+        return n ? [['Ø Platz (ausgespielt)', (pl.reduce((a, b, k) => a + b * (k + 1), 0) / n).toFixed(2)], ['Plätze 1/2/3/4', pl.join(' / ')]] : []; })()
     ];
     const recent = L.slice(-20);
     const avgs = recent.map(e => e.darts ? e.pts / e.darts * 3 : 0);
@@ -457,6 +489,73 @@ function readout(recent, i = selBar) {
   $('readout').innerHTML = `${dfmt(e.date)} · <b>Ø ${(e.pts / e.darts * 3).toFixed(1)}</b> · ${e.opp.length ? 'gegen ' + esc(e.opp.join(', ')) : 'Training'} · Legs ${e.legs}/${e.played} · höchste Aufnahme ${e.high}`;
 }
 
+/* ---------- Ton ---------- */
+let actx;
+function ac() {
+  if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; actx = new C(); }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function tone(f, t, d, type = 'sine', g = .18) {
+  const a = ac(); if (!a) return;
+  const o = a.createOscillator(), v = a.createGain(), s = a.currentTime + t;
+  o.type = type; o.frequency.value = f;
+  v.gain.setValueAtTime(0, s); v.gain.linearRampToValueAtTime(g, s + .01); v.gain.exponentialRampToValueAtTime(.001, s + d);
+  o.connect(v).connect(a.destination); o.start(s); o.stop(s + d + .03);
+}
+const FX = {
+  click: () => tone(1500, 0, .04, 'square', .05),
+  bust: () => { tone(233, 0, .2, 'sawtooth', .1); tone(175, .2, .35, 'sawtooth', .1); },
+  t180: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .09, i === 3 ? .5 : .12, 'triangle', .22)),
+  leg: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * .08, i === 3 ? .45 : .1, 'triangle', .2)),
+  match: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * .11, i === 6 ? .8 : .14, 'triangle', .22))
+};
+function fx(n) { try { if (S.sound[n === 'click' ? 'click' : 'fx']) FX[n](); } catch (e) {} }
+let sayT;
+function say(txt, delay = 0) {
+  try {
+    if (!S.sound.voice || !window.speechSynthesis) return;
+    clearTimeout(sayT);
+    speechSynthesis.cancel();
+    const go = () => {
+      const u = new SpeechSynthesisUtterance(txt);
+      u.lang = 'de-DE'; u.rate = 1.05;
+      const v = speechSynthesis.getVoices().find(v => /^de/i.test(v.lang));
+      if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    };
+    if (delay) sayT = setTimeout(go, delay); else go();
+  } catch (e) {}
+}
+function announce(e) {
+  const g = S.game, st = S.settings, name = g.players[e.p].name, fxOn = S.sound.fx;
+  if (!e.bust && e.rest === 0) {
+    const pl = g.players[e.p].place, wn = g.players[g.win.who].name;
+    if (pl === 1 && g.over) {
+      if (g.over.match) { fx('match'); say('Game Shot und das Match! ' + name, fxOn ? 900 : 0); }
+      else { fx('leg'); say('Game Shot! Leg für ' + name, fxOn ? 500 : 0); }
+    } else if (pl === 1) {
+      fx('leg'); toast('Platz 1 · ' + name, true);
+      say('Game Shot! Leg für ' + name + '. Weiter um Platz 2.', fxOn ? 500 : 0);
+    } else {
+      fx('leg'); if (!g.over) toast('Platz ' + pl + ' · ' + name, true);
+      say(name + ', Platz ' + pl + '.' + (g.over ? (g.over.match ? ' Das Match gewinnt ' : ' Das Leg gewinnt ') + wn + '.' : ''), fxOn ? 500 : 0);
+    }
+    return;
+  }
+  if (e.bust) { fx('bust'); say('Überworfen', fxOn ? 450 : 0); return; }
+  if (e.pts === 180) fx('t180');
+  let t = e.pts === 0 ? 'Kein Score.' : e.pts + '!';
+  const nx = g.players[g.cur];
+  if ((!st.din || nx.open) && nx.score <= (st.dout ? 170 : 180) && checkout(nx.score, 3, st.dout, st.fav)) t += ' ' + nx.name + ', du brauchst ' + nx.score + '.';
+  say(t, e.pts === 180 && fxOn ? 550 : 0);
+}
+function drawSnd() {
+  document.querySelectorAll('#sndSeg button').forEach(b => b.classList.toggle('on', !!S.sound[b.dataset.k]));
+  $('hSnd').textContent = S.sound.click || S.sound.fx || S.sound.voice ? 'Ton an' : 'Ton aus';
+}
+function selAll(el) { setTimeout(() => { try { el.setSelectionRange(0, el.value.length); } catch (e) { el.select(); } }, 0); }
+
 /* ---------- Anzeige ---------- */
 const avg = s => s.darts ? (s.pts / s.darts * 3).toFixed(1) : '–';
 const chips = a => a.map(x => `<span class="chip">${esc(x)}</span>`).join('');
@@ -470,22 +569,23 @@ function finishHint(p, darts, active) {
 }
 function infoText() {
   const st = S.settings, g = S.game;
-  return [st.start, st.din && 'Double In', st.dout ? 'Double Out' : 'Single Out', st.legs ? 'First to ' + st.legs : 'Freies Spiel', g && 'Leg ' + g.leg].filter(Boolean).join(' · ');
+  return [st.start, st.din && 'Double In', st.dout ? 'Double Out' : 'Single Out', st.legs ? 'First to ' + st.legs : 'Freies Spiel', g && placesOn() && 'Plätze ausspielen', g && 'Leg ' + g.leg].filter(Boolean).join(' · ');
 }
 function render() {
   const g = S.game;
   $('info').textContent = infoText();
+  $('hSnd').textContent = S.sound.click || S.sound.fx || S.sound.voice ? 'Ton an' : 'Ton aus';
   const pl = $('players');
   if (!g) { pl.innerHTML = ''; $('turn').innerHTML = ''; return; }
   pl.style.setProperty('--c', g.players.length);
   pl.classList.toggle('many', g.players.length > 2);
   pl.innerHTML = g.players.map((p, i) => {
-    const on = i === g.cur && !g.over, left = on ? 3 - g.turn.length : 3;
+    const on = i === g.cur && !g.over, left = on ? 3 - g.turn.length : 3, fin = p.place && !g.over;
     const lastT = p.last ? (p.last.bust ? 'Bust' : p.last.pts) + ' (' + p.last.darts.join(' · ') + ')' : '–';
-    return `<div class="card${on ? ' on' : ''}">
+    return `<div class="card${on ? ' on' : ''}${fin ? ' fin' : ''}">
       <div class="nm"><span>${esc(p.name)}</span><span class="lg">${p.stats.legs || S.settings.legs ? 'Legs ' + p.stats.legs : ''}</span></div>
       <div class="sc">${p.score}</div>
-      <div class="co">${finishHint(p, left, on)}</div>
+      <div class="co">${fin ? `<span class="chip">Platz ${p.place}</span>` : finishHint(p, left, on)}</div>
       <div class="meta">Ø ${avg(p.stats)} · Darts ${p.legDarts} · Letzte: ${esc(lastT)}</div>
     </div>`;
   }).join('');
@@ -509,7 +609,8 @@ function legTable(g) {
     }).join('') + '</tr>';
   }
   const foot = per.map(l => { const d = l.reduce((a, e) => a + e.d.length, 0), p = l.reduce((a, e) => a + e.pts, 0); return `<td>${d ? (p / d * 3).toFixed(1) : '–'}</td>`; }).join('');
-  return `<div class="logwrap"><table><thead><tr><th>Runde</th>${g.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td>Ø im Leg</td>${foot}</tr></tfoot></table></div><p class="note">Punkte der Aufnahme, klein daneben der Rest.</p>`;
+  const plRow = placesOn() ? `<tr><td>Platz</td>${g.players.map(p => `<td>${p.place || '–'}.</td>`).join('')}</tr>` : '';
+  return `<div class="logwrap"><table><thead><tr><th>Runde</th>${g.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${body}</tbody><tfoot>${plRow}<tr><td>Ø im Leg</td>${foot}</tr></tfoot></table></div><p class="note">Punkte der Aufnahme, klein daneben der Rest.</p>`;
 }
 function showWin() {
   const g = S.game, o = g.over, p = g.players[o.who];
@@ -518,7 +619,7 @@ function showWin() {
   const stand = g.players.length > 1 ? `<p style="margin:0">Stand: ${g.players.map(q => esc(q.name)).join(' – ')} &nbsp;<b>${score}</b></p>` : '';
   $('winB').innerHTML = `<div class="big">${o.pts} Finish</div>
     <div class="co" style="margin:8px 0">${chips(o.darts)}</div>
-    <p style="margin:0 0 6px">${p.legDarts} Darts im Leg</p>${stand}
+    <p style="margin:0 0 6px">${p.legDarts} Darts im Leg</p>${stand}${placesOn() ? `<p style="margin:6px 0 0">Plätze: ${g.done.map((i, k) => `<b>${k + 1}.</b> ${esc(g.players[i].name)}`).join(' · ')}</p>` : ''}
     <h3 style="font-size:22px;margin:14px 0 4px">Alle Aufnahmen</h3>${legTable(g)}`;
   $('wActs').innerHTML = o.match
     ? `<button class="sec" id="wNew">Neues Spiel</button><button class="pri" id="wRev">Revanche</button>`
@@ -537,20 +638,26 @@ function showStats() {
     ['Höchste Aufnahme', s => s.high],
     ['180', s => s.t180], ['140+', s => s.t140], ['100+', s => s.t100],
     ['Höchstes Finish', s => s.out || '–'],
-    ['Legs', s => s.legs], ['Darts gesamt', s => s.darts]
+    ['Legs', s => s.legs], ['Darts gesamt', s => s.darts],
+    ...(placesOn() || g.players.some(p => p.stats.pl.some(Boolean)) ? [['Plätze 1/2/3' + (g.players.length > 3 ? '/4' : ''), s => s.pl.slice(0, g.players.length).join(' / ')], ['Ø Platz', s => { const n = s.pl.reduce((a, b) => a + b, 0); return n ? (s.pl.reduce((a, b, k) => a + b * (k + 1), 0) / n).toFixed(2) : '–'; }]] : [])
   ];
   $('statsB').innerHTML = `<table><thead><tr><th></th>${g.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>`
     + rows.map(([l, f]) => `<tr><td>${l}</td>${g.players.map(p => `<td>${f(p.stats)}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
   $('stats').classList.add('show');
 }
 let tt;
-function toast(txt) { const e = $('toast'); e.textContent = txt; e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 900); }
+function toast(txt, good) { const e = $('toast'); e.textContent = txt; e.classList.toggle('good', !!good); e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 900); }
 
 /* ---------- Setup ---------- */
 let draft, slot = 0;
 function openSetup() {
   draft = JSON.parse(JSON.stringify(S.settings));
-  for (let i = 0; i < 4; i++) $('name' + i).value = draft.names[i] || 'Spieler ' + (i + 1);
+  for (let i = 0; i < 4; i++) {
+    const n = draft.names[i] || '';
+    $('name' + i).value = isDefaultName(n) ? '' : n;
+    $('name' + i).placeholder = 'Spieler ' + (i + 1);
+    $('name' + i).dataset.fresh = 1;
+  }
   slot = 0;
   drawSetup();
   $('sCancel').style.display = S.game ? '' : 'none';
@@ -563,6 +670,8 @@ function drawSetup() {
   for (let i = 0; i < 4; i++) { $('name' + i).style.display = i < draft.count ? '' : 'none'; $('name' + i).classList.toggle('act', i === slot); }
   $('tDin').classList.toggle('on', draft.din);
   $('tDout').classList.toggle('on', draft.dout);
+  $('tPlaces').classList.toggle('on', !!draft.places);
+  $('tPlaces').style.display = draft.count >= 3 ? '' : 'none';
   $('sFav').style.opacity = draft.dout ? '' : '.45';
   const names = profNames(), used = [0, 1, 2, 3].slice(0, draft.count).map(i => $('name' + i).value.trim());
   $('knownWrap').style.display = names.length ? '' : 'none';
@@ -586,10 +695,17 @@ $('hProf').onclick = () => { delArm = false; selBar = -1; showProfiles(); };
 $('pClose').onclick = () => { delArm = false; $('prof').classList.remove('show'); };
 $('pList').onclick = e => { const b = e.target.closest('button'); if (b) { selProf = b.dataset.n; delArm = false; selBar = -1; showProfiles(); } };
 $('hNew').onclick = openSetup;
+$('hSnd').onclick = () => { drawSnd(); $('snd').classList.add('show'); };
+$('sndSeg').onclick = e => { const b = e.target.closest('button'); if (b) { S.sound[b.dataset.k] = !S.sound[b.dataset.k]; drawSnd(); save(); if (S.sound[b.dataset.k]) fx(b.dataset.k === 'click' ? 'click' : 'leg'); } };
+$('sndOff').onclick = () => { S.sound = { click: false, fx: false, voice: false }; drawSnd(); save(); };
+$('sndTest').onclick = () => { fx('click'); fx('t180'); say('180!', 500); };
+$('sndClose').onclick = () => $('snd').classList.remove('show');
 const segPick = (id, k) => $(id).onclick = e => { const b = e.target.closest('button'); if (b) { draft[k] = +b.dataset.v; drawSetup(); } };
 segPick('sStart', 'start'); segPick('sCount', 'count'); segPick('sLegs', 'legs'); segPick('sFav', 'fav');
 for (let i = 0; i < 4; i++) {
-  $('name' + i).addEventListener('focus', () => { slot = i; drawSetup(); });
+  $('name' + i).addEventListener('focus', e => { slot = i; drawSetup(); selAll(e.target); });
+  $('name' + i).addEventListener('click', e => { if (e.target.dataset.fresh) { delete e.target.dataset.fresh; selAll(e.target); } });
+  $('name' + i).addEventListener('blur', e => { e.target.dataset.fresh = 1; });
   $('name' + i).addEventListener('input', drawSetup);
 }
 $('known').onclick = e => {
@@ -600,6 +716,7 @@ $('known').onclick = e => {
 };
 $('tDin').onclick = () => { draft.din = !draft.din; drawSetup(); };
 $('tDout').onclick = () => { draft.dout = !draft.dout; drawSetup(); };
+$('tPlaces').onclick = () => { draft.places = !draft.places; drawSetup(); };
 $('sCancel').onclick = () => $('setup').classList.remove('show');
 $('sGo').onclick = () => {
   for (let i = 0; i < 4; i++) draft.names[i] = $('name' + i).value.trim().slice(0, 24) || 'Spieler ' + (i + 1);
@@ -609,7 +726,7 @@ $('sGo').onclick = () => {
 };
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  $('stats').classList.remove('show'); $('prof').classList.remove('show');
+  $('stats').classList.remove('show'); $('prof').classList.remove('show'); $('snd').classList.remove('show');
   if (S.game) $('setup').classList.remove('show');
 });
 
