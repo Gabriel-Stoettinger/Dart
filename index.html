@@ -165,6 +165,23 @@ td.bust .cellb{color:#ff8b80}
 .edpad button.t.on{background:var(--red)}
 .edpad .full{grid-column:1/-1;background:#3a423e}
 .okmsg{color:#5fd18e}
+#pTabs button{font-size:20px;min-height:46px}
+.hmwrap{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:8px}
+.hm{width:min(100%,420px);height:auto;display:block;touch-action:manipulation}
+.hm path,.hm circle{stroke:var(--panel);stroke-width:1.5;cursor:pointer}
+.hm .sel{stroke:var(--ink);stroke-width:2.5}
+.hm text{fill:var(--mute);font:700 17px var(--num);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#hmOut{font-size:16px;color:var(--mute);min-height:24px;text-align:center}
+#hmOut b{color:var(--ink)}
+.hmleg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);width:min(100%,320px)}
+.hmleg i{flex:1;height:10px;border-radius:5px;background:linear-gradient(90deg,#3d3418,#f4c64f)}
+.hmleg .z{flex:none;width:14px;height:10px;border-radius:3px;background:var(--key)}
+.vs td:first-child,.vs th:first-child{text-align:start}
+.vs td:nth-child(2),.vs th:nth-child(2){text-align:center;color:var(--mute)}
+.vs td{font:600 20px var(--num)}
+.vs td.w{color:var(--gold);font-weight:700}
+.vshead{display:flex;justify-content:center;align-items:baseline;gap:14px;font:700 26px var(--num);text-align:center}
+.vshead .big{font-size:56px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
 </style>
 </head>
@@ -420,7 +437,7 @@ let S, mod = 0;
 const DEF_SET = { mode: 'x01', coRange: 'all', coPer: 10, coHint: 1, start: 501, din: false, dout: true, count: 2, legs: 3, fav: 0, places: false, names: ['Spieler 1', 'Spieler 2', 'Spieler 3', 'Spieler 4'] };
 const SND_DEF = { click: true, fx: true, voice: true, own: true, vname: '', rate: 1.05, pitch: 1, extraNames: [], trim: 1 };
 const defaults = () => ({ settings: { ...DEF_SET, names: DEF_SET.names.slice() }, game: null, undo: [], hist: {}, train: {}, sound: { ...SND_DEF } });
-const newStats = () => ({ darts: 0, pts: 0, high: 0, t180: 0, t140: 0, t100: 0, out: 0, legs: 0, f9d: 0, f9p: 0, pl: [0, 0, 0, 0], cda: 0, chk: 0 });
+const newStats = () => ({ darts: 0, pts: 0, high: 0, t180: 0, t140: 0, t100: 0, out: 0, legs: 0, f9d: 0, f9p: 0, pl: [0, 0, 0, 0], cda: 0, chk: 0, hm: {} });
 const placesOn = () => S.settings.places && S.game && S.game.players.length >= 3;
 const nextActive = (g, i) => { for (let k = 1; k <= g.players.length; k++) { const j = (i + k) % g.players.length; if (!g.players[j].place) return j; } return i; };
 function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && d.settings ? d : null; } catch (e) { return null; } }
@@ -439,7 +456,7 @@ function fix(d) {
     g.mfirst = g.mfirst || 0;
     g.done = g.done || [];
     g.mode = g.mode || 'x01';
-    g.players.forEach(p => { p.stats.pl = p.stats.pl || [0, 0, 0, 0]; p.place = p.place || 0; p.stats.cda = p.stats.cda || 0; p.stats.chk = p.stats.chk || 0; });
+    g.players.forEach(p => { p.stats.pl = p.stats.pl || [0, 0, 0, 0]; p.place = p.place || 0; p.stats.cda = p.stats.cda || 0; p.stats.chk = p.stats.chk || 0; p.stats.hm = p.stats.hm || {}; });
   }
   return d;
 }
@@ -472,6 +489,7 @@ function hit(n, m) {
   const st = S.settings, p = g.players[g.cur];
   const v = n * m, dbl = m === 2 && n > 0;
   const label = n === 0 ? '0' : n === 25 ? (m === 2 ? 'Bull' : '25') : (m === 3 ? 'T' : m === 2 ? 'D' : '') + n;
+  p.stats.hm[label] = (p.stats.hm[label] || 0) + 1; // für die Treffer-Heatmap
   if (g.mode === 'co') { coHit(v, dbl, label); return; }
   // Doppelquote: Dart zählt als Versuch, wenn der Rest mit einem Double auscheckbar ist
   const onD = st.dout && (!st.din || p.open) && (p.score === 50 || (p.score <= 40 && p.score % 2 === 0));
@@ -636,7 +654,7 @@ function syncTrain() {
     const idx = list.findIndex(e => e.id === g.id);
     if (!p.co.tries) { if (idx >= 0) list.splice(idx, 1); if (!list.length) delete S.train[p.name]; return; }
     const e = idx >= 0 ? list[idx] : { id: g.id, date: g.date };
-    Object.assign(e, { range: g.co.range, tries: p.co.tries, hits: p.co.hits, darts: p.co.darts });
+    Object.assign(e, { range: g.co.range, tries: p.co.tries, hits: p.co.hits, darts: p.co.darts, hm: p.stats.hm, opp: g.players.filter(q => q !== p).map(q => q.name) });
     if (idx < 0) { list.push(e); if (list.length > 300) list.shift(); }
   });
 }
@@ -663,7 +681,105 @@ const profNames = () => [...new Set([...Object.keys(S.hist), ...Object.keys(S.tr
 const last = l => l[l.length - 1] || { date: 0 };
 const dfmt = t => new Date(t).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
-let selProf = null, delArm = false, selBar = -1;
+let selProf = null, delArm = false, selBar = -1, pTab = 'u', hmRange = 'all', hmSel = null, vsName = null;
+
+/* ---------- Treffer-Heatmap ---------- */
+const BOARD = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+const fieldName = l => l === '0' ? 'Daneben' : l === 'Bull' ? 'Bull (50)' : l === '25' ? 'Single Bull (25)' : l[0] === 'T' ? 'Triple ' + l.slice(1) : l[0] === 'D' ? 'Double ' + l.slice(1) : 'Einfach ' + l;
+function heatData(name) {
+  let L = [...(S.hist[name] || []), ...(S.train[name] || [])].filter(e => e.hm && Object.keys(e.hm).length).sort((a, b) => a.date - b.date);
+  if (hmRange === '10') L = L.slice(-10);
+  const hm = {};
+  L.forEach(e => Object.entries(e.hm).forEach(([k, v]) => hm[k] = (hm[k] || 0) + v));
+  return { hm, games: L.length, total: Object.values(hm).reduce((a, b) => a + b, 0) };
+}
+function heatColor(c, max) {
+  if (!c) return 'var(--key)';
+  const t = Math.min(1, c / max), a = [0x3d, 0x34, 0x18], b = [0xf4, 0xc6, 0x4f];
+  return 'rgb(' + a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',') + ')';
+}
+function heatSvg(hm) {
+  const max = Math.max(1, ...Object.entries(hm).filter(([k]) => k !== '0').map(([, v]) => v));
+  const pt = (r, a) => [(r * Math.cos(a)).toFixed(2), (r * Math.sin(a)).toFixed(2)];
+  const arc = (r1, r2, a0, a1) => { const [x1, y1] = pt(r2, a0), [x2, y2] = pt(r2, a1), [x3, y3] = pt(r1, a1), [x4, y4] = pt(r1, a0); return `M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z`; };
+  const cell = (d, l) => `<path d="${d}" data-l="${l}" fill="${heatColor(hm[l], max)}"${hmSel === l ? ' class="sel"' : ''}/>`;
+  let out = '';
+  BOARD.forEach((n, i) => {
+    const a = (i * 18 - 90) * Math.PI / 180, a0 = a - Math.PI / 20, a1 = a + Math.PI / 20;
+    out += cell(arc(162, 172, a0, a1), 'D' + n) + cell(arc(107, 162, a0, a1), String(n)) + cell(arc(97, 107, a0, a1), 'T' + n) + cell(arc(18, 97, a0, a1), String(n));
+    const [tx, ty] = pt(186, a); out += `<text x="${tx}" y="${ty}">${n}</text>`;
+  });
+  out += `<circle r="18" data-l="25" fill="${heatColor(hm['25'], max)}"${hmSel === '25' ? ' class="sel"' : ''}/><circle r="8" data-l="Bull" fill="${heatColor(hm.Bull, max)}"${hmSel === 'Bull' ? ' class="sel"' : ''}/>`;
+  return `<svg class="hm" id="hmSvg" viewBox="-200 -200 400 400" role="img" aria-label="Treffer-Heatmap der Dartscheibe">${out}</svg>
+    <div class="hmleg"><span class="z"></span><span>0</span><i></i><span>${max}×</span></div>`;
+}
+function hmReadout(d) {
+  if (!hmSel) { $('hmOut').textContent = 'Feld antippen für Details'; return; }
+  const c = d.hm[hmSel] || 0;
+  $('hmOut').innerHTML = `<b>${fieldName(hmSel)}</b> · ${c}× · ${d.total ? (c / d.total * 100).toFixed(1).replace('.', ',') : 0} % aller Darts`;
+}
+function heatHtml(name) {
+  const d = heatData(name), { hm, total } = d;
+  if (!total) return '<p class="empty">Noch keine Treffer gezählt. Ab jetzt merkt sich die App bei jedem Spiel und Training, welche Felder getroffen werden.</p>';
+  const pc = v => (v / total * 100).toFixed(1).replace('.', ',') + ' %';
+  const sumWhere = f => Object.entries(hm).filter(([k]) => f(k)).reduce((a, [, v]) => a + v, 0);
+  const byNum = {};
+  Object.entries(hm).forEach(([k, v]) => { if (k === '0') return; const n = k === 'Bull' || k === '25' ? 'Bull' : k.replace(/^[DT]/, ''); byNum[n] = (byNum[n] || 0) + v; });
+  const topN = Object.entries(byNum).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const topF = Object.entries(hm).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  return `<div class="seg" id="hmRange"><button data-r="all" class="${hmRange === 'all' ? 'on' : ''}">Alle Spiele</button><button data-r="10" class="${hmRange === '10' ? 'on' : ''}">Letzte 10</button></div>
+    <div class="hmwrap">${heatSvg(hm)}<div id="hmOut"></div></div>
+    <div class="tiles">
+      <div class="tile hi"><b>${total}</b><span>Darts gezählt (${d.games} Spiel${d.games > 1 ? 'e' : ''})</span></div>
+      <div class="tile"><b>${pc(sumWhere(k => k[0] === 'T'))}</b><span>Triple-Treffer</span></div>
+      <div class="tile"><b>${pc(sumWhere(k => k[0] === 'D' || k === 'Bull'))}</b><span>Double-Treffer</span></div>
+      <div class="tile"><b>${pc(hm['0'] || 0)}</b><span>Daneben (Miss)</span></div>
+    </div>
+    <h3 style="font-size:22px;margin:0">Nach Zahl</h3>
+    <p style="margin:0">${topN.map(([n, v]) => `<b>${n}</b> ${pc(v)}`).join(' · ')}</p>
+    <div class="scroll"><table><thead><tr><th>Feld</th><th>Treffer</th><th>Anteil</th></tr></thead><tbody>${topF.map(([k, v]) => `<tr><td>${fieldName(k)}</td><td>${v}</td><td>${pc(v)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">Je heller ein Feld, desto öfter wurde es getroffen. Einfache Felder (innen und außen) werden zusammen gezählt.</p>`;
+}
+
+/* ---------- Direkter Vergleich ---------- */
+function vsPairs(a, b) {
+  const pair = (A, B) => { const m = new Map((B || []).map(e => [e.id, e])); return (A || []).filter(e => m.has(e.id)).map(e => [e, m.get(e.id)]); };
+  return { x: pair(S.hist[a], S.hist[b]), t: pair(S.train[a], S.train[b]) };
+}
+function vsHtml(name) {
+  const others = profNames().filter(n => n !== name).map(n => ({ n, c: (p => p.x.length + p.t.length)(vsPairs(name, n)) })).filter(o => o.c).sort((a, b) => b.c - a.c);
+  if (!others.length) return `<p class="empty">${esc(name)} hat noch keine Spiele gegen andere gespeicherte Spieler. Spielt ein Match mit beiden Namen, dann erscheint hier der direkte Vergleich.</p>`;
+  if (!others.some(o => o.n === vsName)) vsName = others[0].n;
+  const { x, t } = vsPairs(name, vsName);
+  const sum = (i, k) => x.reduce((a, pr) => a + (pr[i][k] || 0), 0), mx = (i, k) => Math.max(0, ...x.map(pr => pr[i][k] || 0));
+  const fin = x.filter(pr => pr[0].won !== null);
+  const wA = fin.filter(pr => pr[0].won).length, wB = fin.filter(pr => pr[1].won).length;
+  const rows = [];
+  const row = (label, f, hiGood = true, fmt = v => v) => { const a = f(0), b = f(1); const ok = typeof a === 'number' && typeof b === 'number' && a !== b; const wa = ok && (hiGood ? a > b : a < b), wb = ok && !wa; rows.push(`<tr><td class="${wa ? 'w' : ''}">${a === null ? '–' : fmt(a)}</td><td>${label}</td><td class="${wb ? 'w' : ''}">${b === null ? '–' : fmt(b)}</td></tr>`); };
+  if (x.length) {
+    row('Matches gewonnen', i => i ? wB : wA);
+    row('Legs gewonnen', i => sum(i, 'legs'));
+    row('Average', i => sum(i, 'darts') ? sum(i, 'pts') / sum(i, 'darts') * 3 : null, true, v => v.toFixed(1));
+    row('First 9 Ø', i => sum(i, 'f9d') ? sum(i, 'f9p') / sum(i, 'f9d') * 3 : null, true, v => v.toFixed(1));
+    row('Doppelquote', i => sum(i, 'cda') ? sum(i, 'chk') / sum(i, 'cda') * 100 : null, true, v => Math.round(v) + ' %');
+    row('Höchste Aufnahme', i => mx(i, 'high'));
+    row('Höchstes Finish', i => mx(i, 'out') || null);
+    row('180er', i => sum(i, 't180'));
+    row('140+', i => sum(i, 't140'));
+  }
+  if (t.length) {
+    const ts = (i, k) => t.reduce((a, pr) => a + (pr[i][k] || 0), 0);
+    row('Checkout-Training', i => ts(i, 'tries') ? ts(i, 'hits') / ts(i, 'tries') * 100 : null, true, v => Math.round(v) + ' %');
+  }
+  const a3 = (e) => e.darts ? (e.pts / e.darts * 3).toFixed(1) : '–';
+  const recent = x.slice(-8).reverse().map(([a, b]) => `<tr><td>${dfmt(a.date)}</td><td>${a3(a)} : ${a3(b)}</td><td>${a.legs} : ${b.legs}</td><td>${a.won === null ? 'offen' : a.won ? esc(name) : b.won ? esc(vsName) : 'andere'}</td></tr>`).join('');
+  return `<div class="known" id="vsList">${others.map(o => `<button data-n="${esc(o.n)}" class="${o.n === vsName ? 'on' : ''}">gegen ${esc(o.n)}</button>`).join('')}</div>
+    <div class="vshead"><span>${esc(name)}</span><span class="big">${wA} : ${wB}</span><span>${esc(vsName)}</span></div>
+    <p class="note" style="text-align:center;margin:0">${x.length} gemeinsame${x.length === 1 ? 's' : ''} Spiel${x.length === 1 ? '' : 'e'}${fin.length !== x.length ? ', davon ' + fin.length + ' fertig gespielt' : ''}${t.length ? ' · ' + t.length + ' gemeinsame' + (t.length === 1 ? 's' : '') + ' Training' + (t.length === 1 ? '' : 's') : ''}</p>
+    <div class="scroll"><table class="vs"><thead><tr><th>${esc(name)}</th><th></th><th style="text-align:end">${esc(vsName)}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+    ${recent ? `<h3 style="font-size:22px;margin:0">Letzte gemeinsame Spiele</h3><div class="scroll"><table><thead><tr><th>Datum</th><th>Average</th><th>Legs</th><th>Sieger</th></tr></thead><tbody>${recent}</tbody></table></div>` : ''}
+    <p class="note">Werte nur aus Spielen, in denen beide mitgespielt haben. Gold = besser.</p>`;
+}
 function showProfiles() {
   const names = profNames();
   if (!names.includes(selProf)) selProf = names[0] || null;
@@ -707,8 +823,24 @@ function showProfiles() {
       <div class="chart" id="chart">${bars}</div>
       <div class="axis"><span>${dfmt(recent[0].date)}</span><span>${dfmt(last(recent).date)}</span></div>
       <div class="scroll"><table><thead><tr><th>Datum</th><th>Gegen</th><th>Ø</th><th>Legs</th><th>Ergebnis</th></tr></thead><tbody>${rows}</tbody></table></div>` : '';
-    $('pBody').innerHTML = `${x01Html}${trHtml}
+    const tabs = `<div class="seg" id="pTabs"><button data-t="u" class="${pTab === 'u' ? 'on' : ''}">Übersicht</button><button data-t="h" class="${pTab === 'h' ? 'on' : ''}">Treffer</button><button data-t="v" class="${pTab === 'v' ? 'on' : ''}">Vergleich</button></div>`;
+    if (pTab !== 'u') {
+      $('pBody').innerHTML = tabs + (pTab === 'h' ? heatHtml(selProf) : vsHtml(selProf));
+      if ($('hmSvg')) {
+        const d = heatData(selProf), pick = l => { hmSel = l; $('hmSvg').querySelectorAll('.sel').forEach(e => e.classList.remove('sel')); $('hmSvg').querySelectorAll(`[data-l="${l}"]`).forEach(e => e.classList.add('sel')); hmReadout(d); };
+        hmReadout(d);
+        $('hmSvg').onclick = e => { const c = e.target.closest('[data-l]'); if (c) pick(c.dataset.l); };
+        $('hmSvg').onpointerover = e => { const c = e.target.closest('[data-l]'); if (c && e.pointerType === 'mouse') pick(c.dataset.l); };
+        $('hmRange').onclick = e => { const b = e.target.closest('button'); if (b) { hmRange = b.dataset.r; showProfiles(); } };
+      }
+      if ($('vsList')) $('vsList').onclick = e => { const b = e.target.closest('button'); if (b) { vsName = b.dataset.n; showProfiles(); } };
+      $('pTabs').onclick = e => { const b = e.target.closest('button'); if (b) { pTab = b.dataset.t; showProfiles(); } };
+      $('prof').classList.add('show');
+      return;
+    }
+    $('pBody').innerHTML = `${tabs}${x01Html}${trHtml}
       <div class="row"><button class="danger${delArm ? ' arm' : ''}" id="pDel">${delArm ? 'Wirklich alle Daten von ' + esc(selProf) + ' löschen?' : 'Spieler löschen'}</button></div>`;
+    $('pTabs').onclick = e => { const b = e.target.closest('button'); if (b) { pTab = b.dataset.t; showProfiles(); } };
     if (L.length) readout(recent);
     if ($('chart')) $('chart').onclick = e => { const b = e.target.closest('.col'); if (b) { selBar = +b.dataset.i; showProfiles(); } };
     if ($('chart')) $('chart').onpointerover = e => { const b = e.target.closest('.col'); if (b && e.pointerType === 'mouse') readout(recent, +b.dataset.i); };
@@ -1241,7 +1373,7 @@ $('hStats').onclick = showStats;
 $('stClose').onclick = () => $('stats').classList.remove('show');
 $('hProf').onclick = () => { delArm = false; selBar = -1; showProfiles(); };
 $('pClose').onclick = () => { delArm = false; $('prof').classList.remove('show'); };
-$('pList').onclick = e => { const b = e.target.closest('button'); if (b) { selProf = b.dataset.n; delArm = false; selBar = -1; showProfiles(); } };
+$('pList').onclick = e => { const b = e.target.closest('button'); if (b) { selProf = b.dataset.n; delArm = false; selBar = -1; hmSel = null; vsName = null; showProfiles(); } };
 $('hNew').onclick = openSetup;
 $('hSnd').onclick = () => { fillVoices(); drawSnd(); $('snd').classList.add('show'); };
 $('sndSeg').onclick = e => { const b = e.target.closest('button'); if (b) { S.sound[b.dataset.k] = !S.sound[b.dataset.k]; drawSnd(); save(); if (S.sound[b.dataset.k]) fx(b.dataset.k === 'click' ? 'click' : 'leg'); } };
