@@ -1,6 +1,6 @@
 // Offline-Speicher für den Dart-Zähler.
 // Bei jeder neuen Version VERSION erhöhen, damit iPads die Änderungen laden.
-const VERSION = 'dart-v10';
+const VERSION = 'dart-v12';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
